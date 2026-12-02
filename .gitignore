@@ -1,0 +1,5 @@
+# build output
+HallowPrinter.exe
+tests/PrinterTests.exe
+snaps/
+package/HallowPrinter.exe

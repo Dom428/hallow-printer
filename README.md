@@ -1,0 +1,139 @@
+# Hallow Printer
+
+The useful parts of a printer maker's app (HP Smart, Brother iPrint&Scan, Canon PRINT ...) - **without** the maker's app and
+**without** an account. Your printers, their ink and paper, the print queue, "Printer offline" fixed, and scanning to PDF, all
+from your own PC over your own home network.
+
+It's part of the Hallow family: a window with a tray icon, light and dark looks with the Hallow accent, the family pipe,
+`status.json` (counts and states only), crash reports that stay on this PC, and its own updates from GitHub that ask first.
+
+## What's new in 1.0
+
+- First release: Printers (every printer Windows knows, its state in plain words, the default printer, duplicate queues with a
+  safe Clean up), Ink and paper (straight from the printer over IPP or SNMP), Fix offline (find the printer on the network again,
+  point Windows at its address, restart the Print Spooler, clear stuck jobs), the print queue, scanning over the network (eSCL) or
+  USB (WIA) to one PDF or JPG / PNG, quiet low-ink notices in the tray, the family pipe and `status.json`.
+
+## What it does
+
+- **Printers** - every printer Windows has, with what it's doing in plain words ("Ready", "Out of paper", "Offline - Windows
+  can't reach it", "Set to *Use printer offline* in Windows") and how it's connected (Standard TCP/IP with its address, WSD, IPP,
+  USB). For each: **Make default**, **Test page** (Windows' own), **Open the printer's own page**, **Fix**, its queue.
+  - **Duplicates** - the classic cause of "offline": Windows added the same printer twice ("HP DeskJet 4100 series (Copy 1)"), or
+    keeps a WSD twin of a TCP/IP queue, or an offline ghost. Hallow Printer groups them (same name without "(Copy n)" and the same
+    driver, or the same address), picks the one that **works** to keep (then the default, then a fixed address over WSD), and
+    **Clean up** removes only the extra print queues - after a dialog that lists exactly what goes and what stays. The driver, the
+    port and the printer itself are never touched; nothing on your PC is deleted. When the copy is kept and the original removed,
+    the copy gets its plain name back. A "(Copy 1)" whose original is already gone only gets an offer to tidy its name.
+  - **On the network, not in Windows** - printers that answer on the network but aren't set up in Windows yet (with a link to
+    Windows' own Add device, which sets them up without vendor software).
+- **Ink and paper** - asked straight from each printer: **IPP** Get-Printer-Attributes (port 631: `marker-names`, `marker-levels`,
+  `marker-colors`, `printer-state-reasons`, `media-ready`), and when a printer doesn't answer IPP, **SNMP** (the Printer-MIB supplies
+  table: level / max capacity, colorant names, and the error bits). Levels show as bars in the ink's own colours (a tri-colour
+  cartridge as cyan / magenta / yellow), with "low" from your threshold (15% by default) or the printer's own. Out of paper, a jam
+  or an open door is shown in plain words.
+- **Fix offline** (one printer) - shows what Windows says, then looks for the printer on the network (mDNS / Bonjour: `_ipp._tcp`,
+  `_ipps._tcp`, `_uscan._tcp`, `_pdl-datastream._tcp`, `_printer._tcp`), matches it (the port's address or host name, then the network
+  name in the queue's name - e.g. `hp4a2b9c (...)` <-> `HP4A2B9C.local` - then the model when only one device has it), asks the
+  printer how it is, and says what to do:
+  - **The printer's address changed** (the router gave it a new one): **Point Windows at <new address>** - a new Standard TCP/IP
+    port at that address (RAW 9100, or LPR 515 for printers that only offer that). The old port stays, so you can switch back in
+    the printer's properties (Ports tab).
+  - **A WSD queue** (Windows found it "automatically" and loses it when the printer sleeps or moves): the same offer - a steady
+    Standard TCP/IP port at the address it has now.
+  - **Use printer offline** turned on in Windows: turn it off.
+  - **Restart the Print Spooler** (waiting jobs stay), and **Clear stuck jobs** (stops the spooler, deletes the waiting jobs' spool
+    files `*.SPL` / `*.SHD` in Windows' own spool folder - the dialog says they're deleted for good - and starts it again).
+  - Not found on the network: it says so and changes nothing.
+- **Print queue** - the jobs of every printer: document, pages, size, when it was sent, its state in plain words. **Pause** /
+  **Resume** / **Cancel job** (asks first), **Pause printer** / **Resume printer**, **Cancel all** (asks first).
+- **Scan** - network scanners over **eSCL** ("AirScan" / Mopria scan - most all-in-ones since ~2014: HP, Brother, Canon, Epson ...):
+  `ScannerCapabilities`, `POST ScanJobs`, `NextDocument`. USB scanners through **WIA**, Windows' own scanning. Resolution, colour or
+  greyscale, then **Scan** - scan as many pages as you like, they show in the preview, and **Save** makes one PDF of all of them (or
+  one JPG / PNG per page) in `Pictures\Scans` (or a folder you pick). Optional **Straighten the page** (finds the tilt of the text
+  lines, -6..6 degrees, and turns the page back) and **Crop to the page** (cuts the white lid around what's on the page). Saving
+  never overwrites: a taken name gets " (2)".
+- **Tray** - always there while it runs: Open / Ink and paper / Print queue / Scan / Check now / Quit. It looks at the printers
+  every 30 minutes (read only) and says each new thing once - ink low or empty, out of paper or a jam (and, if you switch it on,
+  a printer going offline) - as one quiet notification, **never while a game runs** (it waits until the game ends). Closing the
+  window keeps it in the tray (Settings).
+
+## Safe by design
+
+- **Asks first.** Every change - Clean up, a new port, "Use printer offline" off, restarting the spooler, clearing jobs, cancelling
+  a job, a test page - shows Hallow Printer's own dialog first, with what exactly happens. Things that remove something are red,
+  and the safe choice has the focus.
+- **One admin prompt, only when Windows needs it.** Changes are tried as you first; the ones Windows only allows an administrator
+  (removing a queue, a new port, the spooler) go together through **one** Windows admin prompt: Hallow Printer starts one copy of
+  itself as `HallowPrinter.exe --admin <plan> <result>`. The plan (the list of steps) is on that command line itself, so nothing
+  can change it on the way, and the admin copy checks every step against a short list (known kinds of change only, sane printer
+  names, home-network addresses only) before doing it. It shows no window and exits.
+- **Never**: removing a driver, a port or a printer you didn't confirm; deleting anything of yours; SNMP SET (it only reads);
+  talking to anything outside your home network except its own update check (GitHub).
+- **Network fence.** HTTP and SNMP go only to private addresses (192.168.x.x, 10.x.x.x, 172.16-31.x.x, 169.254.x.x) and home
+  names (`.local`, single words) - never through a proxy. A printer's own self-made https certificate is accepted for those
+  addresses only.
+
+## Privacy
+
+No account, no cloud, no telemetry. Everything stays on this PC and your home network. Other Hallow apps (Hallow Hub ...) only
+see counts and states through the family pipe and `status.json` - how many printers, how many offline, low on ink, jobs waiting -
+never a printer's name, model or address, a document name or an account.
+
+## Limits
+
+- **HP+ and Instant Ink printers**: Hallow Printer only reads them, like any other printer. It never changes a printer's
+  settings, cartridges or subscription, and it can't (and doesn't try to) get around anything HP+ requires.
+- **Vendor-only things stay in the printer's own page** (Open the printer's own page): firmware updates, Wi-Fi setup, cartridge
+  setup and alignment, cleaning, Web Services / ePrint, eco settings.
+- A printer has to speak IPP or SNMP for its ink levels (almost all network printers do; some ship with SNMP off, or only answer
+  IPP over https). USB printers don't tell Windows their ink levels.
+- A Standard TCP/IP port uses RAW 9100 (or LPR); nearly every network printer takes that. If one doesn't, switch back to the old
+  port in the printer's properties (Ports tab) - it's kept for exactly that.
+- Scanning: the flatbed (glass), one page per scan; a document feeder isn't driven yet. WIA (USB) depends on the scanner's own
+  Windows driver.
+- Finding printers uses mDNS (Bonjour). Printers that don't announce themselves can be added by address in Settings > Network.
+  WS-Discovery isn't used.
+
+## Install
+
+1. Right-click the zip > Properties > tick "Unblock" > OK.
+2. Right-click the zip > Extract All.
+3. Double-click `INSTALL.bat` (no admin needed). It installs to `%LOCALAPPDATA%\Programs\Hallow Printer` with Start menu and
+   Desktop shortcuts and an entry in Windows Settings > Apps.
+
+Uninstall: Windows Settings > Apps > Hallow Printer > Uninstall. Your printers and your saved scans stay.
+
+## Command line and the family
+
+```
+HallowPrinter.exe                    the window (and the tray icon; a second start brings the first one up)
+HallowPrinter.exe --tray             just the tray icon at start
+HallowPrinter.exe --cmd <line>       a family-pipe command: ping / status / open [printers|ink|queue|scan|settings] / check / menu / invoke <id> / quit
+HallowPrinter.exe --snap <folder>    PNGs of every screen in dark and light from made-up printers (developers)
+```
+
+- Pipe: `HallowFamily.Printer.<user>` (this Windows user only, never over the network).
+- `%APPDATA%\HallowPrinter\status.json`: `printers`, `offline`, `problems`, `defaultSet`, `duplicates`, `suppliesLow`,
+  `suppliesEmpty`, `paperOut`, `jobs`, `stuckJobs`, `networkDevices`, `scanners`, `scanPages`, `checking`, `lastCheck`, `alerts`,
+  `busy`, `gameRunning`, `trayMode`, `look`, `lastCrash`.
+- Look: `%APPDATA%\Hallow\theme.json` (light / dark / system and the Hallow accent), or Settings > Window and look. The app's own
+  accent is cyan.
+
+## Building
+
+C# 5 / .NET Framework 4.8 WPF with the compiler that ships with Windows - nothing to install:
+
+```
+.\build.ps1           HallowPrinter.exe
+.\build.ps1 -Tests    also tests\PrinterTests.exe
+```
+
+The tests never touch a real printer, the real Print Spooler or the real network, and never ask for admin. They run against
+stand-ins in their own process: a fake IPP / eSCL printer (HTTP on 127.0.0.1), a fake SNMP agent and fake mDNS printers (UDP on
+127.0.0.1), and a fake list of Windows printers and queues. In test mode (`HALLOW_PRINTER_TESTDIR`) the real parts list no
+printers, refuse every change and only talk to 127.0.0.1.
+
+The IPP, SNMP (BER), mDNS / DNS-SD, eSCL and PDF code is written by hand in `src\` - no libraries.
+
+Icons: Font Awesome Free by Fonticons, Inc. (CC BY 4.0) - see `FontAwesome-LICENSE.txt`.
