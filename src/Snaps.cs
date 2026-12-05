@@ -60,6 +60,24 @@ namespace HallowPrinter
                     asked = null; c.ClearPages();
                     if (asked != null) { Ask.SnapOver(w, asked); Save(w, dir, "dialog-start-over-" + tag, wide, h); }
                     Done(w);
+                    // 1.1: Tidy up printers (every duplicate, one dialog)
+                    Make(true, out c, out w); w.Go("printers");
+                    asked = null; c.TidyUp();
+                    if (asked != null) { Ask.SnapOver(w, asked); Save(w, dir, "dialog-tidy-" + tag, wide, h); }
+                    Done(w);
+                    // 1.1: the feeder - three pages in one go, one turned, one cropped; then the crop editor
+                    Make(true, out c, out w); ((DemoNet)c.W.Net).FeederCaps = true; c.S.ScanSource = "feeder"; w.Go("scan");
+                    Save(w, dir, "scan-feeder-empty-" + tag, wide, h);
+                    c.StartScan(); c.TurnPage(2, 1); c.SetCrop(1, new Rect(0.08, 0.06, 0.84, 0.6)); w.Go("scan");
+                    Save(w, dir, "scan-feeder-" + tag, wide, h); Save(w, dir, "scan-feeder-full-" + tag, wide, 0);
+                    c.OpenEditor(1); w.Go("scan"); Save(w, dir, "scan-crop-" + tag, wide, h); Save(w, dir, "scan-crop-full-" + tag, wide, 0);
+                    Done(w);
+                    // 1.1: print - nothing yet, a PDF, photos 4 to a sheet, two-sided by hand waiting for the backs
+                    Make(true, out c, out w); w.Go("print"); Save(w, dir, "print-empty-" + tag, wide, h); Done(w);
+                    Make(true, out c, out w); c.UseDoc(Demo.Letter()); w.Go("print"); Save(w, dir, "print-pdf-" + tag, wide, h); Done(w);
+                    Make(true, out c, out w); c.UseDoc(Demo.Photos()); c.PrintOption(o => { o.PerSheet = 4; o.Fit = "fill"; }); w.Go("print"); Save(w, dir, "print-photos-" + tag, wide, h);
+                    c.PrintOption(o => { o.PerSheet = 2; o.Fit = "fit"; o.Grey = true; }); w.Go("print"); Save(w, dir, "print-photos-2-grey-" + tag, wide, h); Done(w);
+                    Make(true, out c, out w); c.UseDoc(Demo.Letter()); c.PrintOption(o => { o.TwoSided = true; o.Copies = 2; }); c.PrintNow(); w.Go("print"); Save(w, dir, "print-backs-" + tag, wide, h); Save(w, dir, "print-backs-full-" + tag, wide, 0); Done(w);
                     // settings
                     Make(true, out c, out w); w.Go("settings"); Save(w, dir, "settings-" + tag, wide, h); Save(w, dir, "settings-full-" + tag, wide, 0); Done(w);
                 }
@@ -69,6 +87,7 @@ namespace HallowPrinter
         static void Make(bool dup, out Controller c, out MainWindow w)
         {
             c = Demo.Make(dup);
+            Demo.SeedInk(c.InkHist, Demo.Today); Demo.SeedHistory(c.PrintHist, Demo.Today);   // 1.1: a month of ink levels, a few printed jobs
             c.Apply(c.Read());
             c.LastCheck = Demo.Today;
             w = new MainWindow(c); c.Win = w;

@@ -11,7 +11,10 @@ $src = Join-Path $PSScriptRoot 'src'
 $out = Join-Path $PSScriptRoot 'HallowPrinter.exe'
 $refs = "$wpf\PresentationFramework.dll", "$wpf\PresentationCore.dll", "$wpf\WindowsBase.dll", "$fw\System.Xaml.dll", "$fw\System.Xml.dll",
     "$fw\System.Drawing.dll", "$fw\System.Runtime.Serialization.dll", "$fw\System.Core.dll", "$fw\Microsoft.CSharp.dll", "$fw\System.Management.dll",
-    "$fw\System.ServiceProcess.dll", "$fw\System.IO.Compression.dll", "$fw\System.IO.Compression.FileSystem.dll", "$fw\System.Web.Extensions.dll", "$fw\System.Windows.Forms.dll"
+    "$fw\System.ServiceProcess.dll", "$fw\System.IO.Compression.dll", "$fw\System.IO.Compression.FileSystem.dll", "$fw\System.Web.Extensions.dll", "$fw\System.Windows.Forms.dll",
+    # 1.1: printing (Windows' own print path) and Windows' own PDF renderer (Windows.Data.Pdf, part of Windows 10 / 11)
+    "$wpf\ReachFramework.dll", "$wpf\System.Printing.dll", "$fw\System.Runtime.dll", "$fw\System.Runtime.WindowsRuntime.dll",
+    "$env:WINDIR\System32\WinMetadata\Windows.Data.winmd", "$env:WINDIR\System32\WinMetadata\Windows.Storage.winmd", "$env:WINDIR\System32\WinMetadata\Windows.Foundation.winmd"
 # app.manifest: per-monitor DPI aware v2, runs as the user (asInvoker); the admin changes go through one elevated copy (Admin.cs)
 $common = @('/nologo', '/optimize+', '/langversion:5', '/codepage:65001', "/win32icon:$src\hallow.ico", "/win32manifest:$src\app.manifest",
     "/resource:$src\Theme.xaml,HallowPrinter.Theme.xaml", "/resource:$src\hallow.ico,HallowPrinter.hallow.ico") + ($refs | ForEach-Object { "/reference:$_" })

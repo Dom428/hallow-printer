@@ -72,6 +72,7 @@ namespace HallowPrinter
     public class DemoNet : INet
     {
         public readonly List<string> Seen = new List<string>(); public byte[] PageJpeg; int jobs;
+        public bool FeederCaps; public int FeederPages = 3; int feederLeft = -1;   // 1.1: a scanner with a document feeder
         public HttpResult Send(string method, string url, string contentType, byte[] body, int timeoutMs)
         {
             lock (Seen) Seen.Add(method + " " + url);
@@ -83,7 +84,10 @@ namespace HallowPrinter
                 if (info == null) return new HttpResult { Status = -1, Error = "Nothing answered at that address." };
                 return new HttpResult { Status = 200, Body = Ipp.Encode(Demo.IppAnswer(req.RequestId, info.Item2)), ContentType = "application/ipp" };
             }
-            if (u.AbsolutePath.EndsWith("/ScannerCapabilities")) return new HttpResult { Status = 200, Body = Encoding.UTF8.GetBytes(Demo.CapsXml) };
+            if (u.AbsolutePath.StartsWith("/wsd") && method == "POST") { var meta = Demo.WsdMeta(host); return meta == null ? new HttpResult { Status = -1, Error = "Nothing answered at that address." } : new HttpResult { Status = 200, Body = Encoding.UTF8.GetBytes(meta) }; }   // 1.1
+            if (u.AbsolutePath.EndsWith("/ScannerCapabilities")) return new HttpResult { Status = 200, Body = Encoding.UTF8.GetBytes(FeederCaps ? Demo.CapsXmlFeeder : Demo.CapsXml) };
+            if (u.AbsolutePath.EndsWith("/ScanJobs") && method == "POST" && body != null && Encoding.UTF8.GetString(body).Contains(">Feeder<")) { feederLeft = FeederPages; jobs++; return new HttpResult { Status = 201, Location = "/eSCL/ScanJobs/" + jobs }; }
+            if (u.AbsolutePath.EndsWith("/NextDocument") && feederLeft >= 0) { if (feederLeft == 0) { feederLeft = -1; return new HttpResult { Status = 404 }; } feederLeft--; return new HttpResult { Status = 200, Body = Demo.PageJpeg(feederLeft % 2 == 0 ? -1.5 : 0.5), ContentType = "image/jpeg" }; }
             if (u.AbsolutePath.EndsWith("/ScannerStatus")) return new HttpResult { Status = 200, Body = Encoding.UTF8.GetBytes("<scan:ScannerStatus xmlns:scan=\"" + Escl.ScanNs + "\" xmlns:pwg=\"" + Escl.PwgNs + "\"><pwg:State>Idle</pwg:State></scan:ScannerStatus>") };
             if (u.AbsolutePath.EndsWith("/ScanJobs") && method == "POST") { jobs++; return new HttpResult { Status = 201, Location = "/eSCL/ScanJobs/" + jobs }; }
             if (u.AbsolutePath.EndsWith("/NextDocument")) return new HttpResult { Status = 200, Body = PageJpeg ?? (PageJpeg = Demo.PageJpeg(2.5)), ContentType = "image/jpeg" };
@@ -92,7 +96,7 @@ namespace HallowPrinter
         public string Download(string url, string file) { return "Not in --snap."; }
     }
 
-    public static class Demo
+    public static partial class Demo
     {
         public static readonly DateTime Today = new DateTime(2026, 12, 2, 14, 5, 0);
         public const string Hp = "hp4a2b9c (HP DeskJet 4100 series)", HpCopy = "hp4a2b9c (HP DeskJet 4100 series) (Copy 1)", HpDriver = "HP DeskJet 4100 series";
@@ -175,7 +179,8 @@ namespace HallowPrinter
         public static Controller Make(bool withDuplicate)
         {
             var sys = Printers(withDuplicate);
-            var w = new World { Sys = sys, Net = new DemoNet(), Udp = new NoUdp(), Mdns = new FakeMdns { Records = Network() }, Wia = new FakeWia(), Elevator = new FakeElevator(sys), Games = new FakeGames() };
+            var w = new World { Sys = sys, Net = new DemoNet(), Udp = new NoUdp(), Mdns = new FakeMdns { Records = Network() }, Wia = new FakeWia(), Elevator = new FakeElevator(sys), Games = new FakeGames(),
+                RunKey = new FileRunKey(null), Wsd = new FakeWsd { Answers = WsdAnswers() }, Printer = new FakePrintOut() };   // 1.1
             var s = PrinterSettings.Fix(new PrinterSettings());
             var c = new Controller(w, s, true) { Now = () => Today };
             return c;

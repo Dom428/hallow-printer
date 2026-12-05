@@ -1,4 +1,15 @@
-HALLOW PRINTER 1.0 - your printers, ink, print queue and scanning - no vendor app, no account
+HALLOW PRINTER 1.1 - your printers, ink, print queue and scanning - no vendor app, no account
+
+WHAT'S NEW IN 1.1
+- PRINT ANYTHING: drag a PDF or pictures onto the window (or Print...) and see every sheet first. Copies, pages, colour or
+  greyscale, fit / fill / actual size, 1, 2 or 4 photos per sheet. TWO-SIDED BY HAND for printers without duplex.
+- SCAN: the document feeder (all pages in one go), Scan another page from the glass, move / turn / crop each page with a crop
+  box you drag, one multi-page PDF.
+- INK HISTORY: how fast each cartridge goes, "runs out around <date>" and a BUY SOON reminder - no shop, no links.
+- PRINT HISTORY: what printed, when and how many pages - kept on this PC only.
+- TIDY UP PRINTERS: removes every duplicate queue at once, after a dialog that lists what goes and what stays.
+- START WITH WINDOWS in the tray (Settings, off by default) with low-ink and printer-offline notices.
+- WS-DISCOVERY: finds printers that don't announce themselves over Bonjour.
 
 WHAT'S NEW IN 1.0
 - First release: every printer Windows knows in plain words, duplicate queues ("(Copy 1)") cleaned up safely, ink and paper

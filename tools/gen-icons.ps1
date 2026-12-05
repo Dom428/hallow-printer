@@ -3,7 +3,7 @@
 #   .\tools\gen-icons.ps1                      looks in the sibling repos next to this one (..\HallowCapture, ..\HallowMixer, ...)
 #   .\tools\gen-icons.ps1 -From <Icons.g.cs>   use these files instead
 param([string[]]$From)
-$fa = 'arrows-rotate download circle-check circle-xmark triangle-exclamation xmark gear circle-info check spinner print droplet wifi magnifying-glass image images file file-lines pause play trash-can broom wrench star copy crop-simple plug network-wired globe rotate-left floppy-disk folder-open list gamepad arrow-up-right-from-square ellipsis circle-question chevron-right bell lock shield-halved circle-stop plus minus layer-group power-off server pen' -split ' '
+$fa = 'arrows-rotate download circle-check circle-xmark triangle-exclamation xmark gear circle-info check spinner print droplet wifi magnifying-glass image images file file-lines pause play trash-can broom wrench star copy crop-simple plug network-wired globe rotate-left floppy-disk folder-open list gamepad arrow-up-right-from-square ellipsis circle-question chevron-right bell lock shield-halved circle-stop plus minus layer-group power-off server pen chevron-left arrow-rotate-left arrow-rotate-right clock-rotate-left hourglass-half' -split ' '
 if (-not $From) { $From = Get-ChildItem (Join-Path $PSScriptRoot '..\..') -Directory -Filter 'Hallow*' | Where-Object { $_.Name -ne 'HallowPrinter' } | ForEach-Object { Join-Path $_.FullName 'src\Icons.g.cs' } | Where-Object { Test-Path $_ } }
 $have = @{}
 foreach ($f in $From) {

@@ -95,7 +95,7 @@ namespace HallowPrinter.Tests
         public void Dispose() { stop = true; try { u.Close(); } catch { } }
     }
 
-    public static class Run
+    public static partial class Run
     {
         static int pass, fail;
         static void Ok(bool c, string name) { if (c) { pass++; Console.WriteLine("ok   " + name); } else { fail++; Console.WriteLine("FAIL " + name); } }
@@ -114,7 +114,7 @@ namespace HallowPrinter.Tests
             try
             {
                 Ok(Paths.TestMode && Paths.Dir == Dir && Paths.DefaultScans.StartsWith(Dir), "test mode is on (settings and scans are in the temp folder)");
-                Ok(typeof(Program).Assembly.GetName().Version.ToString() == "1.0.0.0" && FileVersion() == "1.0.0.0" && Program.Version == "1.0", "version 1.0 / FileVersion 1.0.0.0");
+                Ok(typeof(Program).Assembly.GetName().Version.ToString() == "1.1.0.0" && FileVersion() == "1.1.0.0" && Program.Version == "1.1", "version 1.1 / FileVersion 1.1.0.0");
                 Safety();
                 ArgParser();
                 HomeNetwork();
@@ -139,6 +139,7 @@ namespace HallowPrinter.Tests
                 StatusPrivacy();
                 PipeRoundTrip();
                 UpdateCheck();
+                Tests11();
                 UiSmoke();
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL exception: " + e); }
@@ -631,7 +632,7 @@ namespace HallowPrinter.Tests
             var j = c.StatusJson();
             var leaks = new[] { "hp4a2b9c", "DeskJet", "Brother", "Canon", "192.168", "Boarding", "Invoice", "demo\"", "HP4A2B9C", "Microsoft Print", Environment.UserName, Dir.Replace("\\", "\\\\") }.Where(x => j.Contains(x)).ToList();
             Ok(leaks.Count == 0 && !Regex.IsMatch(j, @"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b"), "status.json: no printer name, model, address, document or account" + (leaks.Count > 0 ? " - found: " + string.Join(", ", leaks) : ""));
-            Ok(j.Contains("\"app\":\"Printer\"") && j.Contains("\"printers\":3") && j.Contains("\"offline\":2") && j.Contains("\"duplicates\":1") && j.Contains("\"suppliesLow\":1") && j.Contains("\"paperOut\":1") && j.Contains("\"jobs\":3") && j.Contains("\"stuckJobs\":1") && j.Contains("\"networkDevices\":3"), "status.json: counts and states");
+            Ok(j.Contains("\"app\":\"Printer\"") && j.Contains("\"printers\":3") && j.Contains("\"offline\":2") && j.Contains("\"duplicates\":1") && j.Contains("\"suppliesLow\":1") && j.Contains("\"paperOut\":1") && j.Contains("\"jobs\":3") && j.Contains("\"stuckJobs\":1") && j.Contains("\"networkDevices\":4"), "status.json: counts and states (1.1: the Epson found by WS-Discovery makes 4)");
             var ping = c.Command("ping"); var st = c.Command("status"); var menu = c.Command("menu");
             Ok(ping.StartsWith("ok ") && ping.Contains("\"app\":\"Printer\"") && st.StartsWith("ok {") && !st.Contains("192.168") && menu.Contains("\"scan\"") && menu.Contains("\"check\""), "pipe: ping / status / menu");
             Ok(c.Command("open nowhere") == "error unknown page" && c.Command("frobnicate") == "error unknown command" && c.Command("") == "error no command" && c.Command("invoke nothing") == "error unknown item", "pipe: unknown things are refused");
@@ -651,8 +652,8 @@ namespace HallowPrinter.Tests
                 Environment.SetEnvironmentVariable("HALLOW_PRINTER_TEST_GITHUB", gh.Url);
                 var r = Updater.Latest(new RealNet());
                 Ok(r != null && !Updater.IsNewer(r), "update check: the same version isn't an update");
-                tag = "v1.1"; r = Updater.Latest(new RealNet());
-                Ok(r != null && Updater.IsNewer(r) && r.Zip != null, "update check: v1.1 with a zip is");
+                tag = "v1.2"; r = Updater.Latest(new RealNet());
+                Ok(r != null && Updater.IsNewer(r) && r.Zip != null, "update check: v1.2 with a zip is");
                 Environment.SetEnvironmentVariable("HALLOW_PRINTER_TEST_GITHUB", null);
             }
         }
@@ -664,7 +665,7 @@ namespace HallowPrinter.Tests
             {
                 Look.IsLight = light; Program.LoadTheme(Application.Current);
                 foreach (var dup in new[] { true, false })
-                    foreach (var page in new[] { "printers", "ink", "queue", "scan", "fix", "settings" })
+                    foreach (var page in new[] { "printers", "ink", "queue", "scan", "print", "fix", "settings" })
                     {
                         try
                         {
@@ -682,7 +683,7 @@ namespace HallowPrinter.Tests
             var empty = new Controller(new World { Sys = new FakePrinterSystem(), Net = new DemoNet(), Udp = new NoUdp(), Mdns = new FakeMdns(), Wia = new FakeWia(), Elevator = new FakeElevator(new FakePrinterSystem()), Games = new FakeGames() }, new PrinterSettings(), true);
             empty.Apply(empty.Read());
             var ew = new MainWindow(empty); empty.Win = ew; bool emptyOk = true;
-            foreach (var page in new[] { "printers", "ink", "queue", "scan", "settings" }) try { ew.Go(page); } catch { emptyOk = false; }
+            foreach (var page in new[] { "printers", "ink", "queue", "scan", "print", "settings" }) try { ew.Go(page); } catch { emptyOk = false; }
             ew.ClosingForQuit = true; ew.Close();
             Ok(emptyOk && empty.Counts().Printers == 0, "no printers at all: every page still builds");
             var srcDir = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(Run).Assembly.Location), @"..\src"));

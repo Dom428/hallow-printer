@@ -21,6 +21,8 @@ namespace HallowPrinter
         public List<string> ColorModes = new List<string>();   // "RGB24", "Grayscale8", "BlackAndWhite1"
         public int MaxWidth = 2550, MaxHeight = 3508;           // in 1/300 inch (A4-ish when the scanner doesn't say)
         public bool Feeder;
+        public int FeederWidth, FeederHeight;                   // 1.1: the document feeder's largest page (0 = not said)
+        public bool FeederDuplex;                               // 1.1: the feeder can scan both sides (not used yet - one side)
         public bool Color { get { return ColorModes.Contains("RGB24"); } }
     }
 
@@ -34,6 +36,20 @@ namespace HallowPrinter
     public static class Escl
     {
         public const string PwgNs = "http://www.pwg.org/schemas/2010/12/sm", ScanNs = "http://schemas.hp.com/imaging/escl/2011/05/03";
+
+        public const string FeederEmpty = "The document feeder is empty - put the pages in (face up, top first) and scan again.";
+        // 1.1: the feeder's state from ScannerStatus ("ScannerAdfLoaded", "ScannerAdfEmpty" ...), or null when the scanner doesn't say
+        public static string AdfState(string statusXml)
+        {
+            var t = statusXml ?? ""; var i = t.IndexOf("AdfState>", StringComparison.Ordinal);
+            if (i < 0) return null; var j = t.IndexOf('<', i);
+            return j > i ? t.Substring(i + 9, j - i - 9).Trim() : null;
+        }
+        public static string FeederState(INet net, string baseUrl)
+        {
+            var r = net.Send("GET", baseUrl.TrimEnd('/') + "/ScannerStatus", null, null, 5000);
+            return r.Status == 200 ? AdfState(r.Text) : null;
+        }
 
         public static ScannerCaps ParseCaps(string xml)
         {
@@ -53,6 +69,15 @@ namespace HallowPrinter
                 var mw = num("MaxWidth"); var mh = num("MaxHeight");
                 if (mw > 0) c.MaxWidth = mw; if (mh > 0) c.MaxHeight = mh;
                 c.Feeder = all("Adf").Any();
+                // 1.1: the feeder's own page size (its MaxWidth / MaxHeight live under Adf, not Platen)
+                var adf = all("Adf").FirstOrDefault();
+                if (adf != null)
+                {
+                    var inner = adf.GetElementsByTagName("*").OfType<XmlElement>().ToList();
+                    Func<string, int> anum = local => { var e = inner.FirstOrDefault(x => x.LocalName == local); int n; return e != null && int.TryParse(e.InnerText.Trim(), out n) ? n : 0; };
+                    c.FeederWidth = anum("MaxWidth"); c.FeederHeight = anum("MaxHeight");
+                    c.FeederDuplex = inner.Any(x => x.LocalName == "AdfDuplexInputCaps");
+                }
                 c.Resolutions.Sort();
                 if (c.Resolutions.Count == 0) c.Resolutions.AddRange(new[] { 150, 300 });
                 if (c.ColorModes.Count == 0) c.ColorModes.AddRange(new[] { "RGB24", "Grayscale8" });
@@ -113,7 +138,8 @@ namespace HallowPrinter
             var body = Encoding.UTF8.GetBytes(ScanSettingsXml(req));
             var start = net.Send("POST", baseUrl.TrimEnd('/') + "/ScanJobs", "text/xml", body, 20000);
             if (start.Error != null) { error = start.Error; return pages; }
-            if (start.Status == 503) { error = "The scanner is busy - try again in a moment."; return pages; }
+            if (start.Status == 409 && req.Source == "Feeder") { error = Escl.FeederEmpty; return pages; }   // 1.1: most scanners say 409 when the feeder is empty
+            if (start.Status == 503) { error = req.Source == "Feeder" ? "The scanner is busy, or its document feeder is empty - check the pages and try again." : "The scanner is busy - try again in a moment."; return pages; }
             if (start.Status != 201 && start.Status != 200) { error = "The scanner didn't start (it answered " + start.Status + ")."; return pages; }
             var job = JobUrl(baseUrl, start.Location);
             if (job == null) { error = "The scanner didn't say where the scan is."; return pages; }
@@ -133,7 +159,7 @@ namespace HallowPrinter
                 pages.Add(doc.Body);
                 if (req.Source != "Feeder") break;   // the glass has one page; asking again would only get a 404
             }
-            if (pages.Count == 0 && error == null) error = "The scanner didn't send a page.";
+            if (pages.Count == 0 && error == null) error = req.Source == "Feeder" ? FeederEmpty : "The scanner didn't send a page.";
             return pages;
         }
     }

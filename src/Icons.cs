@@ -25,8 +25,14 @@ namespace HallowPrinter
             { "Resume printer", "play" }, { "Restart the Print Spooler", "power-off" }, { "Restart it", "power-off" }, { "Clear stuck jobs", "broom" }, { "Clear them", "broom" },
             { "Change folder...", "folder-open" }, { "Open folder", "folder-open" }, { "Show in folder", "folder-open" }, { "Tidy the name", "pen" }, { "Rename it", "pen" },
             { "Keep both", "xmark" }, { "Keep it", "xmark" }, { "Keep them", "xmark" }, { "Point it there", "network-wired" }, { "Turn it off", "check" },
+            // 1.1
+            { "Move earlier", "chevron-left" }, { "Move later", "chevron-right" }, { "Turn right", "arrow-rotate-right" }, { "Turn left", "arrow-rotate-left" }, { "Crop", "crop-simple" },
+            { "Crop to the page", "crop-simple" }, { "No crop", "xmark" }, { "Done", "check" }, { "Previous page", "chevron-left" }, { "Next page", "chevron-right" },
+            { "Print", "print" }, { "Print...", "print" }, { "Print the fronts", "print" }, { "Print the backs", "print" }, { "Print them", "print" }, { "Choose a file...", "folder-open" },
+            { "Skip the backs", "xmark" }, { "Tidy up printers", "broom" }, { "Clear", "broom" }, { "Clear it", "broom" }, { "Forget it", "trash-can" },
+            { "Forget the ink history...", "clock-rotate-left" }, { "Clear the print history...", "clock-rotate-left" }, { "Scan the feeder", "layer-group" }, { "Scan more from the feeder", "plus" }, { "Keep them all", "xmark" },
         };
-        static readonly string[][] Prefixes = { new[] { "Clean up", "broom" }, new[] { "Remove", "trash-can" }, new[] { "Save ", "floppy-disk" }, new[] { "Point Windows at", "network-wired" }, new[] { "Queue", "list" }, new[] { "Turn off", "check" }, new[] { "Open ", "arrow-up-right-from-square" } };
+        static readonly string[][] Prefixes = { new[] { "Clean up", "broom" }, new[] { "Print ", "print" }, new[] { "Remove", "trash-can" }, new[] { "Save ", "floppy-disk" }, new[] { "Point Windows at", "network-wired" }, new[] { "Queue", "list" }, new[] { "Turn off", "check" }, new[] { "Open ", "arrow-up-right-from-square" } };
         public static string ForLabel(string label)
         {
             if (string.IsNullOrEmpty(label)) return null;

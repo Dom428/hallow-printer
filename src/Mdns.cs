@@ -136,7 +136,8 @@ namespace HallowPrinter
         public string Instance, Host, Ip, Model, Uuid, AdminUrl, Note, ResourcePath, ScanPath;
         public readonly Dictionary<string, int> Ports = new Dictionary<string, int>();   // service ("_ipp._tcp") -> port
         public readonly Dictionary<string, string> Txt = new Dictionary<string, string>();
-        public bool Prints { get { return Ports.ContainsKey("_ipp._tcp") || Ports.ContainsKey("_ipps._tcp") || Ports.ContainsKey("_pdl-datastream._tcp") || Ports.ContainsKey("_printer._tcp"); } }
+        public bool Prints { get { return Ports.ContainsKey("_ipp._tcp") || Ports.ContainsKey("_ipps._tcp") || Ports.ContainsKey("_pdl-datastream._tcp") || Ports.ContainsKey("_printer._tcp") || Ports.ContainsKey("_wsd"); } }
+        public readonly List<string> Via = new List<string>();   // 1.1: how it was found: "mDNS", "WS-Discovery", "address"
         public bool Scans { get { return Ports.ContainsKey("_uscan._tcp") || Ports.ContainsKey("_uscans._tcp"); } }
         public string Name { get { var i = Instance ?? ""; var cut = i.IndexOf("._"); return cut > 0 ? i.Substring(0, cut) : i; } }
         public string Address { get { return Ip ?? Host; } }

@@ -16,7 +16,13 @@ namespace HallowPrinter
         public bool Wia { get { return WiaId != null; } }
         public string Kind { get { return Wia ? "USB (Windows scanning)" : "Network (eSCL)"; } }
     }
-    public class ScanPage { public byte[] Jpeg; public int Dpi = 300; public string Note; public System.Windows.Media.ImageSource Thumb; }
+    public class ScanPage
+    {
+        public byte[] Jpeg; public int Dpi = 300; public string Note; public System.Windows.Media.ImageSource Thumb;
+        // 1.1: turned (0 / 90 / 180 / 270, clockwise) and the crop box (0..1 of the turned page; null = all of it). Both are applied
+        // when the pages are saved (ScanEdit.Final), so the scan itself is kept as it came until then.
+        public int Turn; public System.Windows.Rect? Crop;
+    }
 
     public interface IWia
     {
@@ -113,7 +119,7 @@ namespace HallowPrinter
                 var stem = Stem(now);
                 if (format == "pdf")
                 {
-                    var pdf = Pdf.FromJpegs(pages.Select(p => p.Jpeg).ToList(), pages.Select(p => p.Dpi).ToList(), now);
+                    var pdf = Pdf.FromJpegs(pages.Select(ScanEdit.Final).ToList(), pages.Select(p => p.Dpi).ToList(), now);
                     var f = FreeName(folder, stem, ".pdf"); Write(f, pdf); files.Add(f);
                 }
                 else
@@ -121,7 +127,8 @@ namespace HallowPrinter
                     for (int i = 0; i < pages.Count; i++)
                     {
                         var s = pages.Count == 1 ? stem : stem + " - page " + (i + 1);
-                        byte[] bytes = format == "png" ? Imaging.EncodePng(Imaging.Decode(pages[i].Jpeg), pages[i].Dpi) : pages[i].Jpeg;
+                        var fin = ScanEdit.Final(pages[i]);
+                        byte[] bytes = format == "png" ? Imaging.EncodePng(Imaging.Decode(fin), pages[i].Dpi) : fin;
                         var f = FreeName(folder, s, format == "png" ? ".png" : ".jpg"); Write(f, bytes); files.Add(f);
                     }
                 }

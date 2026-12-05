@@ -1,6 +1,27 @@
 # Hallow Printer - roadmap
 
-## 1.0 (this version)
+## 1.1 (this version)
+- Start with Windows in the tray (HKCU Run `HallowPrinter` = `"<exe>" --tray`, like Hallow Updates 1.3; off by default), with the
+  low-ink / buy-soon / offline tray notices
+- Ink history: levels kept per printer + supply (a sample when it changes or every 6 h, at most 400 / a year), a jump of 15+ points
+  = a new cartridge; least-squares pace since the last change, "runs out around <date>", Buy soon (low, or within 3-60 days,
+  14 by default) as a chip and one tray notice - no shop links
+- Scanning: eSCL Feeder (Adf caps, all pages in one job, 409 / AdfEmpty = "the feeder is empty"); move pages earlier / later, turn
+  in quarter turns, crop box you drag or move with the keys, Crop to the page per page; turned / cropped pages re-encoded on save,
+  untouched pages saved as scanned
+- Print: drop a PDF or pictures (or Print...), preview of every sheet; copies, pages, colour / greyscale, fit / fill / actual,
+  Letter / A4, 1 / 2 / 4 per sheet; Windows.Data.Pdf for PDFs, EXIF orientation for photos; System.Printing + XPS to the chosen
+  queue; manual two-sided (fronts, then backs reversed or not, blanks to line up, every copy on a fresh sheet); asks first above 40
+  sheets
+- Tidy up printers: every duplicate group in one dialog (Remove / Keep listed per printer), one admin prompt, never removes a kept
+  queue
+- Print history: jobs seen leaving Windows' queue (printed / cancelled / didn't finish, pages) and Hallow Printer's own; at most
+  1000 / a year; status.json counts only
+- WS-Discovery: Probe for wprt:PrintDeviceType on 239.255.255.250:3702 per home interface, ProbeMatches (DTD refused, RelatesTo
+  checked), WS-Transfer Get for model / name / page, merged with mDNS by address or UUID
+- 332 tests with stand-ins (fake eSCL / IPP / WSD on 127.0.0.1, fake spooler, fake print output, the Run key as a file)
+
+## 1.0
 - Printers: Win32_Printer / Win32_TCPIPPrinterPort / Win32_PrintJob through WMI; status in plain words; port kind and address;
   Make default, Test page, the printer's own page
 - Duplicates: "(Copy n)" (and other languages, repeated), "(redirected n)" left alone, same driver + same address; keep the one
@@ -21,6 +42,10 @@
   160 tests with stand-ins (no real printer, spooler, network or admin)
 
 ## Not verified yet (needs the real printers)
+- 1.1: real printing through System.Printing / XPS on the HP DeskJet 4100 (paper size, margins, greyscale), the manual two-sided
+  orientation on the real printer, the real WS-Discovery multicast and the DeskJet's WSD metadata, the eSCL feeder on a real
+  scanner with a feeder, the Run key in the real registry, drag-drop and the Print... file picker by hand, Windows' PDF reader on
+  other PCs
 - Against the real HP DeskJet 4100 series: its IPP answer (marker names / colours), its eSCL scanner (port, resource path, the
   JPEG it sends), RAW 9100 printing after a port change, and the "(Copy 1)" Clean up with the real spooler and admin prompt
 - WMI on a real PC: job pause / resume / cancel rights for jobs of other accounts, Win32_TCPIPPrinterPort creation, RenamePrinter
@@ -30,9 +55,7 @@
 - Tray notifications, the folder picker and the admin prompt by hand
 
 ## Next
+- Two-sided feeder scanning (AdfDuplex) and the printer's own duplex unit when it has one
+- Print history per printer as a small chart; pages per cartridge
 - Hallow Hub card and Hallow Setup / Updates listing
-- "Start with Windows in the tray" (HKCU Run, like Hallow Updates 1.3)
-- WS-Discovery as a second way to find printers that don't speak mDNS
-- Scanning from the document feeder (eSCL Feeder, several pages per job) and a crop box you can drag
-- Ink history (how fast a cartridge goes) and a "buy" reminder without any shop link
 - An IPP Everywhere queue ("Add with IPP") as an alternative to the TCP/IP port for driverless printers

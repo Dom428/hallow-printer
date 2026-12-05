@@ -26,14 +26,14 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("Hallow Printer")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("Your printers, ink, print queue and scanning - no vendor app, no account")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace HallowPrinter
 {
     public static class Program
     {
-        public const string Version = "1.0";
+        public const string Version = "1.1";
         static readonly string[] Known = { "--cmd", "--snap", "--tray", "--admin" };
         [STAThread]
         public static int Main(string[] args)
@@ -71,7 +71,10 @@ namespace HallowPrinter
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; LoadTheme(app);
             app.DispatcherUnhandledException += (s, e) => { Crash.Write(e.Exception, "window"); e.Handled = true; Environment.Exit(1); };
             // test mode: the same real parts, which then list no printers, change nothing and only talk to 127.0.0.1
-            var c = new Controller(new World { Sys = new RealPrinterSystem(), Net = new RealNet(), Udp = new RealUdp(), Mdns = new RealMdns(), Wia = new RealWia(), Elevator = new RealElevator(), Games = new RealGames() }, startS, false);
+            // 1.1: Start with Windows (the user's Run key - a file in the test folder in test mode), WS-Discovery, printing
+            IRunKey runKey = Paths.TestMode ? (IRunKey)new FileRunKey(Path.Combine(Paths.TestDir, "run-key.json")) : new RealRunKey();
+            var c = new Controller(new World { Sys = new RealPrinterSystem(), Net = new RealNet(), Udp = new RealUdp(), Mdns = new RealMdns(), Wia = new RealWia(), Elevator = new RealElevator(), Games = new RealGames(),
+                RunKey = runKey, Wsd = new RealWsd(), Printer = new RealPrintOut() }, startS, false);
             c.Start(!tray);
             app.Run();
             GC.KeepAlive(mutex);
@@ -114,6 +117,7 @@ namespace HallowPrinter
     public class World
     {
         public IPrinterSystem Sys; public INet Net; public IUdp Udp; public IMdns Mdns; public IWia Wia; public IElevator Elevator; public IGameCheck Games;
+        public IRunKey RunKey; public IWsd Wsd; public IPrintOut Printer;   // 1.1
     }
 
     // what one look found (made on a worker thread, then shown)
@@ -151,7 +155,7 @@ namespace HallowPrinter
         public Scanner Current { get { return Selected >= 0 && Selected < Scanners.Count ? Scanners[Selected] : null; } }
     }
 
-    public class Controller
+    public partial class Controller
     {
         public static Controller Current;
         public readonly PrinterSettings S; public readonly World W; public readonly bool SnapMode;
@@ -171,6 +175,9 @@ namespace HallowPrinter
         public Controller(World w, PrinterSettings s, bool snap)
         {
             Current = this; S = PrinterSettings.Fix(s); W = w; SnapMode = snap;
+            // 1.1: the ink and print history (kept on this PC; --snap starts with none and never writes)
+            InkHist = snap ? new InkHistoryFile() : InkHistory.Load(); PrintHist = snap ? new PrintHistoryFile() : PrintHistory.Load();
+            Print.O.Paper = S.PrintPaper; Print.O.BackReversed = S.BackReversed;
         }
         public void Start(bool showWindow)
         {
@@ -182,6 +189,7 @@ namespace HallowPrinter
             var game = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) }; game.Tick += (s, e) => PollGame(); game.Start();
             checkTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(S.CheckMinutes) }; checkTimer.Tick += (s, e) => Refresh(false); checkTimer.Start();
             ShowCrashNotice();
+            StartJobWatch();   // 1.1: print history
             Refresh(false);
             DateTime lastCheck;
             if (!Paths.TestMode && (!DateTime.TryParse(S.LastUpdateCheck, out lastCheck) || (DateTime.Now - lastCheck).TotalHours > 20)) CheckForUpdate(false);
@@ -214,9 +222,14 @@ namespace HallowPrinter
             try { r.Printers = W.Sys.Printers(); r.Jobs = W.Sys.Jobs(); }
             catch (Exception e) { r.Problem = "Windows didn't list its printers: " + Crash.NoPaths(e.Message); }
             foreach (var p in r.Printers) p.Jobs = r.Jobs.Count(j => j.Printer == p.Name);
+            // 1.1: WS-Discovery at the same time as mDNS (a second way to find printers)
+            List<Found> wsd = null; Thread wt = null;
+            if (S.UseWsd && W.Wsd != null) { wt = new Thread(() => { try { wsd = Wsd.Browse(W.Wsd, W.Net, BrowseMs); } catch { } }) { IsBackground = true }; wt.Start(); }
             r.Network = Discovery.Browse(W.Mdns, BrowseMs);
+            foreach (var f in r.Network) f.Via.Add("mDNS");
+            if (wt != null) { wt.Join(BrowseMs + 15000); if (wsd != null) Wsd.Merge(r.Network, wsd); }
             foreach (var a in S.Extra())   // printers asked by address (Settings) when they don't announce themselves
-                if (!r.Network.Any(f => f.Ip == a || string.Equals(f.Host, a, StringComparison.OrdinalIgnoreCase))) { var f = new Found { Host = a, Ip = a, Instance = a }; f.Ports["_ipp._tcp"] = 631; r.Network.Add(f); }
+                if (!r.Network.Any(f => f.Ip == a || string.Equals(f.Host, a, StringComparison.OrdinalIgnoreCase))) { var f = new Found { Host = a, Ip = a, Instance = a }; f.Ports["_ipp._tcp"] = 631; f.Via.Add("address"); r.Network.Add(f); }
             var asked = new Dictionary<string, DeviceReport>(StringComparer.OrdinalIgnoreCase);
             foreach (var p in r.Printers.Where(x => !x.Virtual))
             {
@@ -255,7 +268,11 @@ namespace HallowPrinter
         public void Apply(Reading r)
         {
             R = r; Checking = false; LastCheck = Now();
+            RecordInk(r);   // 1.1: ink history
             AlertsNow = Alerts.From(S, r.Printers, r.Reports, r.Dups);
+            AlertsNow.AddRange(BuyAlerts(r));   // 1.1: "Buy soon"
+            ObserveJobs(r.Jobs);   // 1.1: print history
+            if (Print.Doc != null && (Print.Printer == null || R.Printer(Print.Printer) == null)) Print.Printer = PrintTargets().FirstOrDefault();
             if (Scan.Loaded) MergeScanners();
             Announce();
             Fire();
@@ -265,7 +282,7 @@ namespace HallowPrinter
         {
             if (SnapMode) return null;
             var t = Alerts.Notice(S, AlertsNow, GameNow);
-            if (t != null && TrayIcon != null) { LastNoticePage = t.Contains("paper") || t.Contains("ink") || t.Contains("empty") || t.Contains("low") ? "ink" : "printers"; TrayIcon.Notify(t); }
+            if (t != null && TrayIcon != null) { LastNoticePage = t.Contains("paper") || t.Contains("ink") || t.Contains("empty") || t.Contains("low") || t.Contains("buy a new") ? "ink" : "printers"; TrayIcon.Notify(t); }
             if (TrayIcon != null) TrayIcon.SetTip(AlertsNow.Count(a => a.Kind != "dup") == 0 ? "Hallow Printer - all good" : "Hallow Printer - " + Fmt.Count(AlertsNow.Count(a => a.Kind != "dup"), "thing") + " to look at");
             return t;
         }
@@ -364,6 +381,7 @@ namespace HallowPrinter
         {
             if (Busy) return "busy";
             if (!Ask.Confirm(Win, "Cancel this print job?", "\"" + (j.Document ?? "Untitled") + "\" on \"" + j.Printer + "\" is removed from the queue. You can print it again from its app.", "Cancel the job", "Keep it", AskTone.Danger)) return "declined";
+            JobWatch.Seen seen; if (Watch.Jobs.TryGetValue(JobWatch.Key(j), out seen)) seen.CancelledHere = true;   // 1.1: the history says "Cancelled"
             var e = W.Sys.CancelJob(j.Printer, j.Id);
             if (e == Printers.AdminNeeded) e = "Windows only lets an administrator cancel this job (it belongs to another account or to Windows). Cancel all can do it with an admin prompt.";
             Say(e ?? "Cancelled."); Refresh(true); return e;
@@ -500,7 +518,7 @@ namespace HallowPrinter
             var sc = Scan.Current; if (sc == null) return "No scanner found.";
             if (Busy) return "busy";
             Scan.Scanning = true; Scan.Message = null; Scan.Saved = null; BusyWhat = "scanning"; Fire();
-            int dpi = S.ScanDpi; bool color = S.ScanColor, straighten = S.ScanStraighten, crop = S.ScanCrop;
+            int dpi = S.ScanDpi; bool color = S.ScanColor, straighten = S.ScanStraighten, crop = S.ScanCrop, feeder = FeederChosen;   // 1.1: the feeder
             if (sc.Caps != null && sc.Caps.Resolutions.Count > 0 && !sc.Caps.Resolutions.Contains(dpi)) dpi = sc.Caps.Resolutions.OrderBy(x => Math.Abs(x - dpi)).First();
             Background(() =>
             {
@@ -510,33 +528,41 @@ namespace HallowPrinter
                 {
                     var req = new ScanRequest { Dpi = dpi, Color = color };
                     if (sc.Caps != null) { req.Width = sc.Caps.MaxWidth; req.Height = sc.Caps.MaxHeight; if (!sc.Caps.Color) req.Color = false; }
-                    got = Escl.Scan(W.Net, sc.EsclBase, req, null, out err);
+                    if (feeder)
+                    {
+                        req.Source = "Feeder";
+                        if (sc.Caps.FeederWidth > 0) req.Width = sc.Caps.FeederWidth; if (sc.Caps.FeederHeight > 0) req.Height = sc.Caps.FeederHeight;
+                    }
+                    var adf = feeder ? Escl.FeederState(W.Net, sc.EsclBase) : null;
+                    if (adf != null && adf.IndexOf("Empty", StringComparison.OrdinalIgnoreCase) >= 0) err = Escl.FeederEmpty;   // asked first: nothing starts
+                    else got = Escl.Scan(W.Net, sc.EsclBase, req, null, out err);
                 }
                 var pages = new List<ScanPage>();
                 foreach (var g in got) { string note; var tidy = Imaging.Tidy(g, dpi, straighten, crop, out note); pages.Add(new ScanPage { Jpeg = tidy, Dpi = dpi, Note = note }); }
                 OnUi(() =>
                 {
-                    foreach (var p in pages) { try { p.Thumb = Imaging.Thumb(p.Jpeg, 420); } catch { } Scan.Pages.Add(p); }
+                    foreach (var p in pages) { try { p.Thumb = ScanEdit.TurnedThumb(p, 420); } catch { } Scan.Pages.Add(p); }
                     Scan.Scanning = false; BusyWhat = null;
-                    Scan.Message = err ?? (pages.Count == 0 ? "Nothing came back." : "Page " + Scan.Pages.Count + " scanned" + (pages[0].Note != null ? " (" + pages[0].Note + ")" : "") + ". Put the next page on the glass and scan again, or save.");
+                    if (feeder && pages.Count > 0) Scan.Message = (pages.Count == 1 ? "1 page" : pages.Count + " pages") + " came from the feeder" + (err != null ? " - then: " + err : ".") + " Put them in order, turn or crop them, then save.";
+                    else Scan.Message = err ?? (pages.Count == 0 ? "Nothing came back." : "Page " + Scan.Pages.Count + " scanned" + (pages[0].Note != null ? " (" + pages[0].Note + ")" : "") + ". Put the next page on the glass and scan again, or save.");
                     Fire();
                 });
             }, "scan");
             return null;
         }
-        public void RemovePage(int i) { if (i >= 0 && i < Scan.Pages.Count) { Scan.Pages.RemoveAt(i); Scan.Message = null; Fire(); } }
+        public void RemovePage(int i) { if (i >= 0 && i < Scan.Pages.Count) { Scan.Pages.RemoveAt(i); Scan.Message = null; if (EditPage == i) EditPage = -1; else if (EditPage > i) EditPage--; Fire(); } }
         public void ClearPages()
         {
             if (Scan.Pages.Count == 0) return;
             if (Scan.Saved == null && !Ask.Confirm(Win, "Start over?", "The " + Fmt.Count(Scan.Pages.Count, "page") + " scanned so far " + (Scan.Pages.Count == 1 ? "isn't" : "aren't") + " saved yet and will be dropped.", "Start over", "Keep them", AskTone.Danger)) return;
-            Scan.Pages.Clear(); Scan.Message = null; Scan.Saved = null; Fire();
+            Scan.Pages.Clear(); Scan.Message = null; Scan.Saved = null; EditPage = -1; Fire();
         }
         public string SaveScan()
         {
             string err; var files = Scanning.Save(Scan.Pages, S.ScansDir, S.ScanFormat, Now(), out err);
             if (err != null) { Scan.Message = err; Fire(); return err; }
             Scan.Saved = files; Scan.Message = "Saved " + (files.Count == 1 ? Path.GetFileName(files[0]) : Fmt.Count(files.Count, "file")) + " in " + S.ScansDir + ".";
-            Scan.Pages.Clear(); Fire(); return null;
+            Scan.Pages.Clear(); EditPage = -1; Fire(); return null;
         }
 
         // ================================================================ look
@@ -571,7 +597,7 @@ namespace HallowPrinter
         // ================================================================ the family pipe (counts and states only)
         bool OnUiWait(Action a) { if (SnapMode || ui.CheckAccess()) { a(); return true; } var op = ui.BeginInvoke(a); return op.Wait(TimeSpan.FromSeconds(10)) == DispatcherOperationStatus.Completed; }
         static string Ok(Dictionary<string, object> d) { return "ok " + Family.Json(d); }
-        public static readonly string[] Pages = { "printers", "ink", "queue", "scan", "settings" };
+        public static readonly string[] Pages = { "printers", "ink", "queue", "scan", "print", "settings" };
         public string Command(string line)
         {
             var l = (line ?? "").Trim(); if (l.Length == 0) return "error no command";
@@ -597,7 +623,7 @@ namespace HallowPrinter
         {
             Func<string, string, Dictionary<string, object>> it = (id, label) => new Dictionary<string, object> { { "id", id }, { "label", label } };
             var n = AlertsNow.Count;
-            var items = new List<object> { it("printers", "Printers" + (n > 0 ? " (" + n + ")" : "")), it("ink", "Ink and paper"), it("queue", "Print queue" + (R.Jobs.Count > 0 ? " (" + R.Jobs.Count + ")" : "")), it("scan", "Scan") };
+            var items = new List<object> { it("printers", "Printers" + (n > 0 ? " (" + n + ")" : "")), it("ink", "Ink and paper"), it("queue", "Print queue" + (R.Jobs.Count > 0 ? " (" + R.Jobs.Count + ")" : "")), it("scan", "Scan"), it("print", "Print a file") };
             items.Add(new Dictionary<string, object> { { "id", "-" } });
             items.Add(it("check", "Check now")); items.Add(it("settings", "Settings"));
             return items;
@@ -618,6 +644,8 @@ namespace HallowPrinter
                 Duplicates = r.Dups.Sum(g => g.Extra.Count), Low = sup.Count(s => s.Low(S.LowInkPercent) && !s.Empty), Empty = sup.Count(s => s.Empty),
                 PaperOut = r.Reports.Values.Distinct().Count(x => x.Ok && x.PaperOut), Jobs = r.Jobs.Count, Stuck = r.Jobs.Count(j => j.Stuck),
                 Network = r.Network.Count, Scanners = Scan.Loaded ? Scan.Scanners.Count : r.Network.Count(f => f.Scans),
+                BuySoon = AlertsNow.Count(a => a.Kind == "buy"), Wsd = r.Network.Count(f => f.Via.Contains("WS-Discovery")),
+                History = PrintHist == null ? 0 : PrintHist.Items.Count, PagesWeek = PrintHistory.PagesSince(PrintHist, Now().Date.AddDays(-6)),
             };
         }
         public string StatusJson()
@@ -630,7 +658,9 @@ namespace HallowPrinter
                 { "networkDevices", k.Network }, { "scanners", k.Scanners }, { "scanPages", Scan.Pages.Count },
                 { "checking", Checking }, { "lastCheck", LastCheck.HasValue ? Family.Time(LastCheck.Value) : null },
                 { "alerts", AlertsNow.Count }, { "busy", Busy }, { "gameRunning", GameNow }, { "trayMode", TrayIcon != null },
-                { "look", Look.IsLight ? "light" : "dark" }, { "lastCrash", Crash.Last().HasValue ? Family.Time(Crash.Last().Value) : null } });
+                { "look", Look.IsLight ? "light" : "dark" }, { "lastCrash", Crash.Last().HasValue ? Family.Time(Crash.Last().Value) : null },
+                // 1.1 (counts only - never a document name, printer or cartridge)
+                { "startWithWindows", StartsWithWindows }, { "buySoon", k.BuySoon }, { "wsdDevices", k.Wsd }, { "printHistory", k.History }, { "pagesThisWeek", k.PagesWeek } });
         }
         public void WriteStatus(bool force)
         {
@@ -679,5 +709,5 @@ namespace HallowPrinter
         }
     }
 
-    public class StatusCounts { public int Printers, Offline, Problems, Duplicates, Low, Empty, PaperOut, Jobs, Stuck, Network, Scanners; public bool DefaultSet; }
+    public class StatusCounts { public int Printers, Offline, Problems, Duplicates, Low, Empty, PaperOut, Jobs, Stuck, Network, Scanners, BuySoon, Wsd, History, PagesWeek; public bool DefaultSet; }
 }

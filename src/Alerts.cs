@@ -48,7 +48,7 @@ namespace HallowPrinter
         }
         public static bool KindOn(PrinterSettings s, string kind)
         {
-            switch (kind) { case "ink": return s.AlertInk; case "paper": return s.AlertPaper; case "offline": return s.AlertOffline; }
+            switch (kind) { case "ink": return s.AlertInk; case "paper": return s.AlertPaper; case "offline": return s.AlertOffline; case "buy": return s.AlertBuy && s.AlertInk; }
             return false;
         }
         // the tray text for alerts that weren't announced yet (null = nothing new). While a game runs nothing is said and nothing is

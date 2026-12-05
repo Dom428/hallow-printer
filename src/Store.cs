@@ -48,6 +48,15 @@ namespace HallowPrinter
         public int ScanDpi = 300;
         public bool ScanColor = true, ScanStraighten, ScanCrop;
         public string LastAlertKeys, LastUpdateCheck, LastCrashShown;
+        // 1.1
+        public bool KeepInkHistory = true, AlertBuy = true;   // ink history on this PC; "Buy soon" reminders
+        public int BuyDays = 14;                              // remind when a cartridge runs out within this many days
+        public string ScanSource = "glass";                   // glass | feeder (when the scanner has one)
+        public bool KeepPrintHistory = true;                  // what printed, when and how many pages - on this PC only
+        public string PrintPaper = "";                        // letter | a4 ("" = by the region: A4 where it's metric)
+        public string PrintTo = "";                           // the printer chosen last on the Print page
+        public bool BackReversed = true;                      // two-sided by hand: the backs last-first
+        public bool UseWsd = true;                            // WS-Discovery as a second way to find printers
 
         public string ScansDir { get { return string.IsNullOrWhiteSpace(ScanFolder) ? Paths.DefaultScans : ScanFolder; } }
         public List<string> Extra()
@@ -75,6 +84,11 @@ namespace HallowPrinter
             var f = (s.ScanFormat ?? "").ToLowerInvariant(); s.ScanFormat = f == "jpg" || f == "png" ? f : "pdf";
             if (s.ScanDpi != 75 && s.ScanDpi != 100 && s.ScanDpi != 150 && s.ScanDpi != 200 && s.ScanDpi != 300 && s.ScanDpi != 600) s.ScanDpi = 300;
             s.Look = HallowPrinter.Look.Normalize(s.Look);
+            // 1.1
+            if (s.BuyDays < 3 || s.BuyDays > 60) s.BuyDays = 14;
+            s.ScanSource = s.ScanSource == "feeder" ? "feeder" : "glass";
+            var pp = (s.PrintPaper ?? "").ToLowerInvariant(); s.PrintPaper = pp == "a4" || pp == "letter" ? pp : PrintPlan.DefaultPaper();
+            if (s.PrintTo == null) s.PrintTo = "";
             return s;
         }
         public void Save()

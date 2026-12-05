@@ -19,6 +19,7 @@ namespace HallowPrinter
             m.Items.Add("Ink and paper", null, (s, e) => c.Open("ink"));
             m.Items.Add("Print queue", null, (s, e) => c.Open("queue"));
             m.Items.Add("Scan", null, (s, e) => c.Open("scan"));
+            m.Items.Add("Print a file...", null, (s, e) => c.Open("print"));   // 1.1
             m.Items.Add(new WF.ToolStripSeparator());
             m.Items.Add("Check now", null, (s, e) => c.Refresh(true));
             m.Items.Add("Quit", null, (s, e) => { if (c.Busy) { Notify("Hallow Printer is busy (" + c.BusyWhat + ") - quit when it's done."); return; } c.Quit(); });

@@ -7,6 +7,30 @@ from your own PC over your own home network.
 It's part of the Hallow family: a window with a tray icon, light and dark looks with the Hallow accent, the family pipe,
 `status.json` (counts and states only), crash reports that stay on this PC, and its own updates from GitHub that ask first.
 
+## What's new in 1.1
+
+- **Print anything** - drag a PDF or pictures onto the window (or **Print...** in the menu and the tray) and see every sheet before
+  it prints. Copies, pages ("1-3, 5"), colour or greyscale, fit / fill / actual size, Letter or A4, and photo layouts with 1, 2 or
+  4 pictures per sheet. PDFs are drawn by Windows' own PDF reader; phone photos are turned the right way up. Printing goes through
+  Windows' own print path to the printer you choose (the default first; a duplicate queue isn't offered).
+- **Two-sided by hand** - for printers without duplex: the fronts print first, then **Print the backs** after you turn the stack
+  over (last page first, or first page first - Settings). Blank backs are added where needed, so the pages line up; every copy starts
+  on a fresh sheet.
+- **Scanning from the document feeder** (eSCL Feeder): one press scans every page in the feeder; an empty feeder is said plainly.
+  **Scan another page** adds more from the glass. Every page can be moved earlier / later, turned and cropped with a **crop box you
+  drag** (or move with the arrow keys; Shift = bigger steps). Saving still makes one multi-page PDF.
+- **Ink history** - each look at the printer keeps the levels (on this PC). The Ink page shows how fast each cartridge goes
+  ("about 7% a week"), roughly when it runs out ("runs out around 18 Dec"), and **Buy soon** when that's within your reminder time
+  (14 days by default) - one quiet tray notice, **no shop and no link**. A new cartridge is noticed by its level jumping up.
+- **Print history** - what printed, when, on which printer and how many pages (jobs from any app, seen in Windows' queue, and
+  Hallow Printer's own). Kept on this PC only, at most a year; **Clear history** in Settings.
+- **Tidy up printers** - one button removes every duplicate queue ("(Copy 1)", WSD twins) at once. The dialog lists every queue
+  that goes and the one that stays for each printer; nothing happens without your OK, and the working queue is never removed.
+- **Start with Windows in the tray** (Settings, off by default) - starts quietly in the tray at sign-in, with the low-ink, buy-soon
+  and (if you switch it on) printer-offline notices. One value in your own startup list, removed again by the switch or uninstall.
+- **WS-Discovery** - a second way to find printers on the network, for printers that don't announce themselves over mDNS (most
+  Windows "WSD" printers). Settings > Network can switch it off.
+
 ## What's new in 1.0
 
 - First release: Printers (every printer Windows knows, its state in plain words, the default printer, duplicate queues with a
@@ -90,10 +114,12 @@ never a printer's name, model or address, a document name or an account.
   IPP over https). USB printers don't tell Windows their ink levels.
 - A Standard TCP/IP port uses RAW 9100 (or LPR); nearly every network printer takes that. If one doesn't, switch back to the old
   port in the printer's properties (Ports tab) - it's kept for exactly that.
-- Scanning: the flatbed (glass), one page per scan; a document feeder isn't driven yet. WIA (USB) depends on the scanner's own
-  Windows driver.
-- Finding printers uses mDNS (Bonjour). Printers that don't announce themselves can be added by address in Settings > Network.
-  WS-Discovery isn't used.
+- Scanning: the document feeder is one-sided (a two-sided feeder scans the fronts only). The feeder works over eSCL; WIA (USB)
+  scans from the glass and depends on the scanner's own Windows driver.
+- Finding printers uses mDNS (Bonjour) and WS-Discovery. Printers that answer neither can be added by address in Settings > Network.
+- Printing: PDFs and pictures (JPG, PNG, BMP, GIF, TIFF). Password-protected PDFs aren't opened. Two-sided printing is by hand;
+  a printer's own duplex unit isn't used. Ink history and "runs out around" are estimates from the levels the printer reports
+  (which are often in steps of 10%).
 
 ## Install
 
@@ -109,14 +135,17 @@ Uninstall: Windows Settings > Apps > Hallow Printer > Uninstall. Your printers a
 ```
 HallowPrinter.exe                    the window (and the tray icon; a second start brings the first one up)
 HallowPrinter.exe --tray             just the tray icon at start
-HallowPrinter.exe --cmd <line>       a family-pipe command: ping / status / open [printers|ink|queue|scan|settings] / check / menu / invoke <id> / quit
+HallowPrinter.exe --cmd <line>       a family-pipe command: ping / status / open [printers|ink|queue|scan|print|settings] / check / menu / invoke <id> / quit
 HallowPrinter.exe --snap <folder>    PNGs of every screen in dark and light from made-up printers (developers)
 ```
 
 - Pipe: `HallowFamily.Printer.<user>` (this Windows user only, never over the network).
 - `%APPDATA%\HallowPrinter\status.json`: `printers`, `offline`, `problems`, `defaultSet`, `duplicates`, `suppliesLow`,
   `suppliesEmpty`, `paperOut`, `jobs`, `stuckJobs`, `networkDevices`, `scanners`, `scanPages`, `checking`, `lastCheck`, `alerts`,
-  `busy`, `gameRunning`, `trayMode`, `look`, `lastCrash`.
+  `busy`, `gameRunning`, `trayMode`, `look`, `lastCrash`; 1.1 adds `startWithWindows`, `buySoon`, `wsdDevices`, `printHistory`,
+  `pagesThisWeek` (counts only - never a document or cartridge name).
+- Start with Windows: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `HallowPrinter` = `"<exe>" --tray`.
+- Kept on this PC: `%APPDATA%\HallowPrinter\ink-history.json` and `print-history.json`.
 - Look: `%APPDATA%\Hallow\theme.json` (light / dark / system and the Hallow accent), or Settings > Window and look. The app's own
   accent is cyan.
 

@@ -14,7 +14,7 @@ using System.Windows.Threading;
 
 namespace HallowPrinter
 {
-    public class MainWindow : Window
+    public partial class MainWindow : Window
     {
         readonly Controller C; public bool ClosingForQuit;
         public string Page = "printers";
@@ -37,6 +37,7 @@ namespace HallowPrinter
                 C.Quit();
             };
             KeyDown += (s, e) => { if (e.Key == Key.F5) C.Refresh(true); };
+            HookDrop();   // 1.1: drop a PDF or pictures to print them
         }
         public void Bring() { if (WindowState == System.Windows.WindowState.Minimized) WindowState = System.Windows.WindowState.Normal; Show(); Activate(); }
         public void Go(string page)
@@ -60,6 +61,7 @@ namespace HallowPrinter
                 case "ink": body = InkPage(); break;
                 case "queue": body = QueuePage(); break;
                 case "scan": body = ScanPage(); break;
+                case "print": body = PrintPage(); break;
                 case "fix": body = C.Fix == null ? PrintersPage() : FixPage(); break;
                 case "settings": body = SettingsPage(); break;
                 default: body = PrintersPage(); break;
@@ -163,6 +165,7 @@ namespace HallowPrinter
             tabs.Children.Add(NavItem("ink", "Ink and paper", ink > 0 ? ink.ToString() : null));
             tabs.Children.Add(NavItem("queue", "Queue", C.R.Jobs.Count > 0 ? C.R.Jobs.Count.ToString() : null));
             tabs.Children.Add(NavItem("scan", "Scan", C.Scan.Pages.Count > 0 ? C.Scan.Pages.Count.ToString() : null));
+            tabs.Children.Add(NavItem("print", "Print", C.Print.Backs != null ? "backs" : null));
             if (C.Fix != null) tabs.Children.Add(NavItem("fix", "Fix", null));
             Grid.SetColumn(tabs, 1); g.Children.Add(tabs);
             var gear = new ToggleButton { Content = "Settings", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "Settings", IsChecked = Page == "settings", Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -211,7 +214,10 @@ namespace HallowPrinter
             var def = r.Printers.FirstOrDefault(p => p.IsDefault);
             string sub = !r.Looked ? (C.Checking ? "Looking at the printers..." : null)
                 : Fmt.Count(real.Count, "printer") + (def != null ? "  ·  default: " + Alerts.Short(def.Name) : "  ·  no default printer");
-            sp.Children.Add(Header("Printers", sub, CheckButton()));
+            // 1.1: Tidy up printers - every duplicate at once (one dialog that lists what goes)
+            Button tidy = null;
+            if (r.Dups.Count > 0) { tidy = Ui.Btn("Tidy up printers", "Remove every duplicate queue at once - asks first and lists exactly what goes", () => C.TidyUp()); tidy.IsEnabled = !C.Busy; AName(tidy, "Tidy up printers"); }
+            sp.Children.Add(Header("Printers", sub, tidy, CheckButton()));
             if (r.Problem != null) sp.Children.Add(Notice("triangle-exclamation", Amber, Wrap(r.Problem, "Text")));
             bool accentUsed = false;
             // duplicates first: they're the classic cause of "offline"
@@ -257,7 +263,7 @@ namespace HallowPrinter
             if (r.NotInWindows.Count > 0)
             {
                 var nl = new StackPanel(); nl.Children.Add(Ui.Label("On the network, not in Windows"));
-                foreach (var f in r.NotInWindows) nl.Children.Add(Row(Ic("wifi", 14, Ui.Res("Muted")), f.Model ?? f.Name, f.Address + (f.Scans ? "  ·  can scan" : ""), null));
+                foreach (var f in r.NotInWindows) nl.Children.Add(Row(Ic("wifi", 14, Ui.Res("Muted")), f.Model ?? f.Name, f.Address + (f.Scans ? "  ·  can scan" : "") + (f.Via.Count > 0 ? "  ·  found by " + string.Join(" and ", f.Via.Select(v => v == "address" ? "its address (Settings)" : v)) : ""), null));
                 var add = WrapMuted("To print to one of these, add it with Windows Settings > Printers & scanners > Add device - Windows sets it up with its own driver, no vendor software needed. Scanning works from the Scan tab either way.");
                 add.Margin = new Thickness(0, 6, 0, 6); nl.Children.Add(add);
                 var ws = Quiet("Open Windows' printer settings", null, () => C.OpenUrl("ms-settings:printers")); ws.HorizontalAlignment = HorizontalAlignment.Left; nl.Children.Add(ws);
@@ -334,7 +340,7 @@ namespace HallowPrinter
                         rr.Children.Add(Wrap(reason, "Text")); st.Children.Add(rr);
                     }
                     if (rep.Supplies.Count == 0) { var n = WrapMuted("The printer didn't list its cartridges."); n.Margin = new Thickness(26, 0, 0, 0); st.Children.Add(n); }
-                    foreach (var s in rep.Supplies) st.Children.Add(SupplyRow(s));
+                    foreach (var s in rep.Supplies) { st.Children.Add(SupplyRow(s)); var fr = InkForecastRow(p.Name, rep, s); if (fr != null) st.Children.Add(fr); }   // 1.1: the forecast
                     if (rep.MediaReady.Count > 0) { var m = WrapMuted("Paper loaded: " + string.Join(", ", rep.MediaReady.Select(Media))); m.Margin = new Thickness(26, 8, 0, 0); st.Children.Add(m); }
                 }
                 var page = C.WebPage(p.Name);
@@ -342,7 +348,7 @@ namespace HallowPrinter
                 sp.Children.Add(Card(st)); cards++;
             }
             if (cards == 0) sp.Children.Add(Notice("circle-info", Accent.Brush, Wrap(r.Looked ? "No printers to ask yet." : "Looking at the printers...", "Text")));
-            var note = WrapMuted("Levels are what the printer itself reports, so they match its own screen. HP+ and Instant Ink printers report the same way - Hallow Printer only reads, it never changes a printer's settings, cartridges or subscription. A low-ink notice comes once per cartridge (Settings > Alerts), never during a game.");
+            var note = WrapMuted("Levels are what the printer itself reports, so they match its own screen. HP+ and Instant Ink printers report the same way - Hallow Printer only reads, it never changes a printer's settings, cartridges or subscription. A low-ink notice comes once per cartridge (Settings > Alerts), never during a game. \"Runs out around\" is worked out from the levels kept on this PC at the pace you've been printing; \"Buy soon\" is only a reminder - there's no shop and no link.");
             note.Margin = new Thickness(4, 0, 0, 0); sp.Children.Add(note);
             return Scroller(sp);
         }
@@ -435,6 +441,7 @@ namespace HallowPrinter
                 }
                 sp.Children.Add(Card(st));
             }
+            sp.Children.Add(HistoryCard());   // 1.1: printed lately
             return Scroller(sp);
         }
 
@@ -526,6 +533,8 @@ namespace HallowPrinter
             if (dpis.Count == 0) dpis = new List<int> { 300 };
             set.Children.Add(Combo("Resolution", dpis.Select(x => new[] { x.ToString(), x + " dpi" + (x == 300 ? " (documents)" : x >= 600 ? " (photos)" : x <= 150 ? " (quick)" : "") }).ToArray(), S.ScanDpi.ToString(), v => { S.ScanDpi = int.Parse(v); S.Save(); }));
             set.Children.Add(Combo("Colour", new[] { new[] { "color", "Colour" }, new[] { "gray", "Greyscale" } }, S.ScanColor ? "color" : "gray", v => { S.ScanColor = v == "color"; S.Save(); }));
+            if (caps != null && caps.Feeder && sc.Current != null && !sc.Current.Wia)   // 1.1: the document feeder
+                set.Children.Add(Combo("From", new[] { new[] { "glass", "Glass" }, new[] { "feeder", "Document feeder" } }, S.ScanSource, v => { S.ScanSource = v; S.Save(); Rebuild(); }));
             set.Children.Add(Combo("Save as", new[] { new[] { "pdf", "PDF (all pages in one file)" }, new[] { "jpg", "JPG (one file per page)" }, new[] { "png", "PNG (one file per page)" } }, S.ScanFormat, v => { S.ScanFormat = v; S.Save(); }));
             set.Children.Add(Ui.Switch("Straighten the page", S.ScanStraighten, on => { S.ScanStraighten = on; S.Save(); }));
             set.Children.Add(Ui.Switch("Crop to the page", S.ScanCrop, on => { S.ScanCrop = on; S.Save(); }));
@@ -537,7 +546,8 @@ namespace HallowPrinter
             set.Children.Add(fr);
             var go = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
             var has = sc.Pages.Count > 0;
-            var scanB = new Button { Content = sc.Scanning ? "Scanning..." : has ? "Scan another page" : "Scan", Style = Ui.St(has ? "Btn" : "Accent"), Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 0, 8, 6), IsEnabled = !C.Busy && sc.Current != null };
+            var feederOn = C.FeederChosen;
+            var scanB = new Button { Content = sc.Scanning ? "Scanning..." : feederOn ? (has ? "Scan more from the feeder" : "Scan the feeder") : has ? "Scan another page" : "Scan", Style = Ui.St(has ? "Btn" : "Accent"), Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 0, 8, 6), IsEnabled = !C.Busy && sc.Current != null };
             scanB.Click += (s, e) => { var err = C.StartScan(); if (err != null && err != "busy") C.Say(err); };
             go.Children.Add(scanB);
             if (has)
@@ -551,31 +561,22 @@ namespace HallowPrinter
             // the preview
             var pv = new StackPanel();
             pv.Children.Add(Ui.Label(sc.Pages.Count == 0 ? "Preview" : Fmt.Count(sc.Pages.Count, "page") + " - not saved yet"));
-            if (sc.Message != null) { var m = Wrap(sc.Message, "Text"); m.Margin = new Thickness(0, 0, 0, 10); pv.Children.Add(m); }
+            if (sc.Message != null && !(C.EditPage >= 0 && C.EditPage < sc.Pages.Count)) { var m = Wrap(sc.Message, "Text"); m.Margin = new Thickness(0, 0, 0, 10); pv.Children.Add(m); }
             if (sc.Saved != null && sc.Saved.Count > 0) { var file = sc.Saved[0]; pv.Children.Add(Quiet("Show in folder", null, () => C.ShowFile(file))); }
             if (sc.Pages.Count == 0)
             {
                 var empty = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 40, 0, 40) };
                 var ei = Ic(sc.Scanning ? "spinner" : "image", 36, Ui.Res("Muted")); ei.HorizontalAlignment = HorizontalAlignment.Center; empty.Children.Add(ei);
-                var et = WrapMuted(sc.Scanning ? "Scanning - the scanner's light moves across the glass..." : "Put the page face down on the glass, close the lid and press Scan. Several scans become one PDF."); et.TextAlignment = TextAlignment.Center; et.MaxWidth = 320; et.Margin = new Thickness(0, 12, 0, 0); empty.Children.Add(et);
+                var et = WrapMuted(sc.Scanning ? (feederOn ? "Scanning - the pages go through the feeder one by one..." : "Scanning - the scanner's light moves across the glass...") : feederOn ? "Put the pages in the document feeder (face up, top edge first) and press Scan the feeder - every page comes in one go. They become one PDF." : "Put the page face down on the glass, close the lid and press Scan. Several scans become one PDF."); et.TextAlignment = TextAlignment.Center; et.MaxWidth = 320; et.Margin = new Thickness(0, 12, 0, 0); empty.Children.Add(et);
                 pv.Children.Add(empty);
             }
+            else if (C.EditPage >= 0 && C.EditPage < sc.Pages.Count) pv.Children.Add(ScanEditor());   // 1.1: the crop editor
             else
             {
                 var wp = new WrapPanel();
-                for (int i = 0; i < sc.Pages.Count; i++)
-                {
-                    var idx = i; var pg = sc.Pages[i];
-                    var card = new StackPanel { Margin = new Thickness(0, 0, 12, 14), Width = 164 };
-                    var img = new Image { Source = pg.Thumb, Stretch = Stretch.Uniform, Height = 212, HorizontalAlignment = HorizontalAlignment.Center };
-                    card.Children.Add(new Border { Child = img, Background = Ui.Res("PanelHi"), CornerRadius = new CornerRadius(6), Padding = new Thickness(6) });
-                    var cap = new DockPanel { Margin = new Thickness(2, 6, 0, 0) };
-                    var x = Ui.IconBtn("x", "Remove this page", () => C.RemovePage(idx)); DockPanel.SetDock(x, Dock.Right); cap.Children.Add(x);
-                    var ct = new StackPanel(); ct.Children.Add(T("Page " + (i + 1), 12, "Text", FontWeights.SemiBold)); var cm = WrapMuted(pg.Dpi + " dpi" + (pg.Note != null ? "  ·  " + pg.Note : "")); cm.Margin = new Thickness(0, 1, 0, 0); ct.Children.Add(cm);
-                    cap.Children.Add(ct); card.Children.Add(cap);
-                    wp.Children.Add(card);
-                }
+                for (int i = 0; i < sc.Pages.Count; i++) wp.Children.Add(ScanCard(i));   // 1.1: earlier / later, turn, crop
                 pv.Children.Add(wp);
+                if (sc.Pages.Count > 0) { var hint = WrapMuted("The pages save in this order. Click a page to crop it; turning and cropping happen when you save - the scan itself stays as it came until then."); hint.FontSize = 11; pv.Children.Add(hint); }
             }
             var right = Card(pv); right.VerticalAlignment = VerticalAlignment.Top;
             dock.Children.Add(right);
@@ -636,18 +637,22 @@ namespace HallowPrinter
             al.Children.Add(Ui.Switch("Ink or toner is low or empty", S.AlertInk, on => { S.AlertInk = on; S.Save(); }));
             al.Children.Add(Ui.Switch("Out of paper, a paper jam or an open door", S.AlertPaper, on => { S.AlertPaper = on; S.Save(); }));
             al.Children.Add(Ui.Switch("A printer goes offline (off by default: a printer that's switched off is offline too)", S.AlertOffline, on => { S.AlertOffline = on; S.Save(); }));
+            al.Children.Add(Ui.Switch("Buy soon: a cartridge will run out within " + S.BuyDays + " days at the pace you print (a reminder only - no shop, no link)", S.AlertBuy, on => { S.AlertBuy = on; S.Save(); C.Apply(C.R); }));   // 1.1
             al.Children.Add(SmallCombo(new[] { 10, 15, 20, 25 }, S.LowInkPercent, v => "Low at " + v + "% or less", v => { S.LowInkPercent = v; S.Save(); C.Apply(C.R); }));
             al.Children.Add(SmallCombo(new[] { 15, 30, 60, 180 }, S.CheckMinutes, v => "Look every " + (v < 60 ? v + " min" : v / 60 + " h"), C.SetCheckMinutes));
+            al.Children.Add(SmallCombo(new[] { 7, 14, 21, 30 }, S.BuyDays, v => "Buy soon: " + v + " days ahead", v => { S.BuyDays = v; S.Save(); C.Apply(C.R); Rebuild(); }));   // 1.1
             sp.Children.Add(Card(al));
             // network
             var nw = new StackPanel(); nw.Children.Add(Ui.Label("Network"));
             nw.Children.Add(WrapMuted("Hallow Printer only talks to printers on your home network: it asks them over IPP (port 631) and, when that doesn't answer, SNMP (port 161). It never sends anything to the internet except its own update check."));
             var snmp = Ui.Switch("Ask SNMP when a printer doesn't answer IPP", S.UseSnmp, on => { S.UseSnmp = on; S.Save(); }); snmp.Margin = new Thickness(0, 8, 0, 4); nw.Children.Add(snmp);
+            nw.Children.Add(Ui.Switch("Also look for printers with WS-Discovery (the way Windows finds \"WSD\" printers - for printers that don't announce themselves over Bonjour)", S.UseWsd, on => { S.UseWsd = on; S.Save(); }));   // 1.1
             nw.Children.Add(FieldRow("SNMP community", S.SnmpCommunity, v => S.SnmpCommunity = string.IsNullOrWhiteSpace(v) ? "public" : v.Trim(), "\"public\" unless you changed it in the printer's own page"));
             nw.Children.Add(FieldRow("Also ask these", S.ExtraAddresses, v => S.ExtraAddresses = v, "Addresses of printers that don't show up by themselves, e.g. 192.168.1.30 (home-network addresses only)"));
             sp.Children.Add(Card(nw));
             // window and look
             var tl = new StackPanel(); tl.Children.Add(Ui.Label("Window and look"));
+            tl.Children.Add(StartupSwitch());   // 1.1: Start with Windows in the tray
             tl.Children.Add(Ui.Switch("Closing the window keeps Hallow Printer in the tray (Quit is in the tray menu)", S.CloseToTray, on => { S.CloseToTray = on; S.Save(); }));
             tl.Children.Add(Ui.Switch("Use the Hallow accent", S.UseHallowAccent, on => { S.UseHallowAccent = on; S.Save(); C.ApplyLook(true); }));
             var look = new ComboBox { Style = Ui.St("Combo"), Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
@@ -656,6 +661,7 @@ namespace HallowPrinter
             look.SelectionChanged += (s, e) => { var it = look.SelectedItem as ComboBoxItem; if (it != null) { S.Look = (string)it.Tag; S.Save(); C.ApplyLook(true); } };
             tl.Children.Add(look);
             sp.Children.Add(Card(tl));
+            sp.Children.Add(HistorySettings());   // 1.1
             // about
             var ab = new StackPanel(); ab.Children.Add(Ui.Label("About"));
             ab.Children.Add(Wrap("Hallow Printer " + Program.Version + " - your printers, ink, print queue and scanning without the printer maker's app and without an account. It reads what Windows and your printers already say, and changes something only after you click and confirm. Vendor-only things - firmware, Wi-Fi setup, cartridge setup, subscriptions - stay in the printer's own page.", "Text"));
