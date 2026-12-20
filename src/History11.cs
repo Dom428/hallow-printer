@@ -123,8 +123,8 @@ namespace HallowPrinter
             jobTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
             jobTimer.Tick += (s, e) =>
             {
-                if (jobReading || !S.KeepPrintHistory) return; jobReading = true;
-                Background(() => { List<JobInfo> j = null; try { j = W.Sys.Jobs(); } catch { } OnUi(() => { jobReading = false; if (j != null) ObserveJobs(j); }); }, "queue read");
+                if (jobReading) return; jobReading = true;
+                Background(() => { List<JobInfo> j = null; try { j = W.Sys.Jobs(); } catch { } OnUi(() => { jobReading = false; if (j == null) return; if (S.KeepPrintHistory) ObserveJobs(j); QuickCheck(j); }); }, "queue read");   // 1.2: QuickCheck - paper out shows while a job waits
             };
             jobTimer.Start();
         }

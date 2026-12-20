@@ -114,7 +114,7 @@ namespace HallowPrinter.Tests
             try
             {
                 Ok(Paths.TestMode && Paths.Dir == Dir && Paths.DefaultScans.StartsWith(Dir), "test mode is on (settings and scans are in the temp folder)");
-                Ok(typeof(Program).Assembly.GetName().Version.ToString() == "1.1.0.0" && FileVersion() == "1.1.0.0" && Program.Version == "1.1", "version 1.1 / FileVersion 1.1.0.0");
+                Ok(typeof(Program).Assembly.GetName().Version.ToString() == "1.2.0.0" && FileVersion() == "1.2.0.0" && Program.Version == "1.2", "version 1.2 / FileVersion 1.2.0.0");
                 Safety();
                 ArgParser();
                 HomeNetwork();
@@ -140,6 +140,7 @@ namespace HallowPrinter.Tests
                 PipeRoundTrip();
                 UpdateCheck();
                 Tests11();
+                Tests12();   // tests\PrinterTests12.cs (1.2: Clean print head, quick paper check)
                 UiSmoke();
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL exception: " + e); }
@@ -652,8 +653,8 @@ namespace HallowPrinter.Tests
                 Environment.SetEnvironmentVariable("HALLOW_PRINTER_TEST_GITHUB", gh.Url);
                 var r = Updater.Latest(new RealNet());
                 Ok(r != null && !Updater.IsNewer(r), "update check: the same version isn't an update");
-                tag = "v1.2"; r = Updater.Latest(new RealNet());
-                Ok(r != null && Updater.IsNewer(r) && r.Zip != null, "update check: v1.2 with a zip is");
+                tag = "v1.3"; r = Updater.Latest(new RealNet());
+                Ok(r != null && Updater.IsNewer(r) && r.Zip != null, "update check: v1.3 with a zip is");
                 Environment.SetEnvironmentVariable("HALLOW_PRINTER_TEST_GITHUB", null);
             }
         }

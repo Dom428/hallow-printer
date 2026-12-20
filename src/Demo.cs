@@ -72,6 +72,7 @@ namespace HallowPrinter
     public class DemoNet : INet
     {
         public readonly List<string> Seen = new List<string>(); public byte[] PageJpeg; int jobs;
+        public readonly List<string> CleanJobs = new List<string>(); public HttpResult CleanAnswer; public int CleanPolls, CleanDoneAfter = 2; public string CleanEnd = "Completed";   // 1.2
         public bool FeederCaps; public int FeederPages = 3; int feederLeft = -1;   // 1.1: a scanner with a document feeder
         public HttpResult Send(string method, string url, string contentType, byte[] body, int timeoutMs)
         {
@@ -84,6 +85,9 @@ namespace HallowPrinter
                 if (info == null) return new HttpResult { Status = -1, Error = "Nothing answered at that address." };
                 return new HttpResult { Status = 200, Body = Ipp.Encode(Demo.IppAnswer(req.RequestId, info.Item2)), ContentType = "application/ipp" };
             }
+            if (u.AbsolutePath == HpClean.CapPath && method == "GET") return host == Demo.HpIp ? new HttpResult { Status = 200, Body = Encoding.UTF8.GetBytes(Demo.CleanCap) } : new HttpResult { Status = 404 };   // 1.2
+            if (u.AbsolutePath == HpClean.DefaultJobPath && method == "POST" && host == Demo.HpIp) { CleanJobs.Add(Encoding.UTF8.GetString(body ?? new byte[0])); return CleanAnswer != null ? CleanAnswer : new HttpResult { Status = 201, Location = "/Jobs/JobList/" + (100 + CleanJobs.Count) }; }
+            if (u.AbsolutePath.StartsWith("/Jobs/JobList/") && method == "GET") { CleanPolls++; return new HttpResult { Status = 200, Body = Encoding.UTF8.GetBytes("<j:Job xmlns:j=\"http://www.hp.com/schemas/imaging/con/ledm/jobs/2009/04/30\"><j:JobState>" + (CleanPolls >= CleanDoneAfter ? CleanEnd : "Processing") + "</j:JobState></j:Job>") }; }
             if (u.AbsolutePath.StartsWith("/wsd") && method == "POST") { var meta = Demo.WsdMeta(host); return meta == null ? new HttpResult { Status = -1, Error = "Nothing answered at that address." } : new HttpResult { Status = 200, Body = Encoding.UTF8.GetBytes(meta) }; }   // 1.1
             if (u.AbsolutePath.EndsWith("/ScannerCapabilities")) return new HttpResult { Status = 200, Body = Encoding.UTF8.GetBytes(FeederCaps ? Demo.CapsXmlFeeder : Demo.CapsXml) };
             if (u.AbsolutePath.EndsWith("/ScanJobs") && method == "POST" && body != null && Encoding.UTF8.GetString(body).Contains(">Feeder<")) { feederLeft = FeederPages; jobs++; return new HttpResult { Status = 201, Location = "/eSCL/ScanJobs/" + jobs }; }
@@ -99,6 +103,9 @@ namespace HallowPrinter
     public static partial class Demo
     {
         public static readonly DateTime Today = new DateTime(2026, 12, 2, 14, 5, 0);
+        // 1.2: what an HP DeskJet 4100 lists at /DevMgmt/InternalPrintCap.xml (trimmed)
+        public const string CleanCap = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><ipcap:InternalPrintCap xmlns:ipcap=\"http://www.hp.com/schemas/imaging/con/ledm/internalprintcap/2008/03/21\" xmlns:ipdyn=\"http://www.hp.com/schemas/imaging/con/ledm/internalprintdyn/2008/03/21\">"
+            + "<ipcap:JobUrl>/DevMgmt/InternalPrintDyn.xml</ipcap:JobUrl><ipcap:JobTypesSupport><ipdyn:JobType>cleaningPage</ipdyn:JobType><ipdyn:JobType>cleaningPageLevel2</ipdyn:JobType><ipdyn:JobType>configurationPage</ipdyn:JobType><ipdyn:JobType>pqDiagnosticsPage</ipdyn:JobType></ipcap:JobTypesSupport></ipcap:InternalPrintCap>";
         public const string Hp = "hp4a2b9c (HP DeskJet 4100 series)", HpCopy = "hp4a2b9c (HP DeskJet 4100 series) (Copy 1)", HpDriver = "HP DeskJet 4100 series";
         public const string Brother = "Brother HL-L2350DW series";
         public const string HpIp = "192.168.1.23", BrotherOld = "192.168.1.41", BrotherIp = "192.168.1.57", CanonIp = "192.168.1.88";

@@ -26,14 +26,14 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("Hallow Printer")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("Your printers, ink, print queue and scanning - no vendor app, no account")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace HallowPrinter
 {
     public static class Program
     {
-        public const string Version = "1.1";
+        public const string Version = "1.2";
         static readonly string[] Known = { "--cmd", "--snap", "--tray", "--admin" };
         [STAThread]
         public static int Main(string[] args)
@@ -121,7 +121,7 @@ namespace HallowPrinter
     }
 
     // what one look found (made on a worker thread, then shown)
-    public class Reading
+    public partial class Reading
     {
         public List<PrinterInfo> Printers = new List<PrinterInfo>();
         public List<JobInfo> Jobs = new List<JobInfo>();
@@ -244,6 +244,7 @@ namespace HallowPrinter
                     asked[addr] = rep;
                 }
                 r.Reports[p.Name] = rep;
+                ReadClean(r, p, addr, rep);   // 1.2: the address, and what an HP printer offers for cleaning
             }
             var linked = new HashSet<Found>(r.Devices.Values);
             r.NotInWindows = r.Network.Where(f => f.Prints && !linked.Contains(f)).ToList();

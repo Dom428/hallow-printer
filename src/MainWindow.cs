@@ -343,12 +343,24 @@ namespace HallowPrinter
                     foreach (var s in rep.Supplies) { st.Children.Add(SupplyRow(s)); var fr = InkForecastRow(p.Name, rep, s); if (fr != null) st.Children.Add(fr); }   // 1.1: the forecast
                     if (rep.MediaReady.Count > 0) { var m = WrapMuted("Paper loaded: " + string.Join(", ", rep.MediaReady.Select(Media))); m.Margin = new Thickness(26, 8, 0, 0); st.Children.Add(m); }
                 }
-                var page = C.WebPage(p.Name);
-                if (page != null) { var a = Actions(26); var nm = p.Name; a.Children.Add(Quiet("Open the printer's own page", "Cartridge details, cleaning and alignment are there", () => C.OpenUrl(C.WebPage(nm)))); st.Children.Add(a); }
+                var page = C.WebPage(p.Name); var caps = C.CleanFor(p.Name);
+                if (page != null || caps != null)
+                {
+                    var a = Actions(26); var nm = p.Name;
+                    if (caps != null)   // 1.2: Clean print head / Deeper clean (HP printers that offer it over the network)
+                    {
+                        bool paper = rep != null && rep.Ok && (rep.PaperOut || rep.Jammed), cleaning = C.CleaningNow != null;
+                        string why = cleaning ? "A cleaning is running - the test page comes out when it's done" : paper ? "Add paper first - the cleaning ends by printing a test page" : null;
+                        if (caps.Has(HpClean.Normal)) { var b = Quiet(cleaning && C.CleaningNow == nm ? "Cleaning..." : "Clean print head", why ?? "For faded pages or gaps in the text - uses a little ink, then prints a test page (asks first)", () => C.CleanPrintHead(nm, false)); b.IsEnabled = why == null && !C.Busy; AName(b, "Clean print head"); a.Children.Add(b); }
+                        if (caps.Has(HpClean.Deep)) { var b = Quiet("Deeper clean", why ?? "When a normal cleaning didn't clear the gaps - uses more ink (asks first)", () => C.CleanPrintHead(nm, true)); b.IsEnabled = why == null && !C.Busy; AName(b, "Deeper clean"); a.Children.Add(b); }
+                    }
+                    if (page != null) a.Children.Add(Quiet("Open the printer's own page", "Cartridge details, cleaning and alignment are there", () => C.OpenUrl(C.WebPage(nm))));
+                    st.Children.Add(a);
+                }
                 sp.Children.Add(Card(st)); cards++;
             }
             if (cards == 0) sp.Children.Add(Notice("circle-info", Accent.Brush, Wrap(r.Looked ? "No printers to ask yet." : "Looking at the printers...", "Text")));
-            var note = WrapMuted("Levels are what the printer itself reports, so they match its own screen. HP+ and Instant Ink printers report the same way - Hallow Printer only reads, it never changes a printer's settings, cartridges or subscription. A low-ink notice comes once per cartridge (Settings > Alerts), never during a game. \"Runs out around\" is worked out from the levels kept on this PC at the pace you've been printing; \"Buy soon\" is only a reminder - there's no shop and no link.");
+            var note = WrapMuted("Levels are what the printer itself reports, so they match its own screen. HP+ and Instant Ink printers report the same way - Hallow Printer only reads - it never changes a printer's settings, cartridges or subscription; a cleaning runs only when you click it and say yes. A low-ink notice comes once per cartridge (Settings > Alerts), never during a game. \"Runs out around\" is worked out from the levels kept on this PC at the pace you've been printing; \"Buy soon\" is only a reminder - there's no shop and no link.");
             note.Margin = new Thickness(4, 0, 0, 0); sp.Children.Add(note);
             return Scroller(sp);
         }

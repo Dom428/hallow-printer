@@ -1,4 +1,11 @@
-HALLOW PRINTER 1.1 - your printers, ink, print queue and scanning - no vendor app, no account
+HALLOW PRINTER 1.2 - your printers, ink, print queue and scanning - no vendor app, no account
+
+WHAT'S NEW IN 1.2
+- CLEAN PRINT HEAD: faded pages or gaps in the text? Ink and paper > Clean print head (or Deeper clean when a normal
+  one didn't clear them) - for HP printers that offer it over the network, no HP app and no sign-in. It asks first,
+  waits while the printer is out of paper, and tells you when the test page is done.
+- OUT OF PAPER SOONER: while something waits to print, Hallow Printer asks the printer every 20 seconds, so "out of paper"
+  or a jam shows within moments (it used to wait for the 30-minute look).
 
 WHAT'S NEW IN 1.1
 - PRINT ANYTHING: drag a PDF or pictures onto the window (or Print...) and see every sheet first. Copies, pages, colour or

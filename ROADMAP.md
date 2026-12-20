@@ -54,6 +54,11 @@
 - The `Dom428/hallow-printer` repo for its own updates doesn't exist yet - its update check finds nothing until it does
 - Tray notifications, the folder picker and the admin prompt by hand
 
+## 1.2 - done
+- Clean print head / Deeper clean (HP LEDM `InternalPrintDyn`, asked once per printer, followed to Completed), not while out of paper
+- The quick paper check: printers with waiting jobs asked every 20 s (IPP / SNMP only)
+- Not tried on a real printer by the tests (DemoNet answers in memory); checked by hand on a DeskJet 4100: `InternalPrintCap.xml` lists both cleanings
+
 ## Next
 - Two-sided feeder scanning (AdfDuplex) and the printer's own duplex unit when it has one
 - Print history per printer as a small chart; pages per cartridge

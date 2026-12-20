@@ -7,6 +7,11 @@ from your own PC over your own home network.
 It's part of the Hallow family: a window with a tray icon, light and dark looks with the Hallow accent, the family pipe,
 `status.json` (counts and states only), crash reports that stay on this PC, and its own updates from GitHub that ask first.
 
+## What's new in 1.2
+
+- **Clean print head** and **Deeper clean** on the Ink and paper card, for HP printers that offer them over the network: the printer lists the internal jobs it takes at `/DevMgmt/InternalPrintCap.xml` (HP's LEDM - what the printer's own page uses; no sign-in, no HP account), and only `cleaningPage` / `cleaningPageLevel2` are ever sent, as a POST to the job address it lists. Hallow Printer asks first, waits while the printer is out of paper or jammed (a cleaning ends with a test page), follows the job (`j:JobState`: Processing -> Completed, or Canceled / ProcessingError) and says when it's done. The list is asked once per printer, and only of HP printers.
+- **Out of paper sooner**: while a job waits in Windows' queue (the 20-second queue read, which now runs even with print history off), the printers with jobs are asked again over IPP / SNMP - no network search - so "out of paper", a jam or an open door shows within moments instead of at the next 30-minute look.
+
 ## What's new in 1.1
 
 - **Print anything** - drag a PDF or pictures onto the window (or **Print...** in the menu and the tray) and see every sheet before
@@ -92,6 +97,7 @@ It's part of the Hallow family: a window with a tray icon, light and dark looks 
   itself as `HallowPrinter.exe --admin <plan> <result>`. The plan (the list of steps) is on that command line itself, so nothing
   can change it on the way, and the admin copy checks every step against a short list (known kinds of change only, sane printer
   names, home-network addresses only) before doing it. It shows no window and exits.
+- **Cleaning** is the one thing Hallow Printer starts on a printer itself (HP, when you click it and say yes): it uses a little ink and prints a test page; nothing on the printer is changed.
 - **Never**: removing a driver, a port or a printer you didn't confirm; deleting anything of yours; SNMP SET (it only reads);
   talking to anything outside your home network except its own update check (GitHub).
 - **Network fence.** HTTP and SNMP go only to private addresses (192.168.x.x, 10.x.x.x, 172.16-31.x.x, 169.254.x.x) and home
