@@ -34,7 +34,7 @@ namespace HallowPrinter
                 e.Cancel = true;
                 if (C.S.CloseToTray) { Hide(); return; }
                 if (C.Busy) { Ask.Tell(this, "Hallow Printer is busy", "Hallow Printer is " + C.BusyWhat + " right now. Close it when that's done."); return; }
-                C.Quit();
+                Dispatcher.BeginInvoke(new Action(C.Quit));   // 1.3: after Closing is over - Quit closes this window itself, which WPF refuses while it is closing (the crash on quit)
             };
             KeyDown += (s, e) => { if (e.Key == Key.F5) C.Refresh(true); };
             HookDrop();   // 1.1: drop a PDF or pictures to print them
@@ -350,9 +350,13 @@ namespace HallowPrinter
                     if (caps != null)   // 1.2: Clean print head / Deeper clean (HP printers that offer it over the network)
                     {
                         bool paper = rep != null && rep.Ok && (rep.PaperOut || rep.Jammed), cleaning = C.CleaningNow != null;
-                        string why = cleaning ? "A cleaning is running - the test page comes out when it's done" : paper ? "Add paper first - the cleaning ends by printing a test page" : null;
-                        if (caps.Has(HpClean.Normal)) { var b = Quiet(cleaning && C.CleaningNow == nm ? "Cleaning..." : "Clean print head", why ?? "For faded pages or gaps in the text - uses a little ink, then prints a test page (asks first)", () => C.CleanPrintHead(nm, false)); b.IsEnabled = why == null && !C.Busy; AName(b, "Clean print head"); a.Children.Add(b); }
+                        string why = cleaning ? (C.JobKind == HpClean.Report ? "The print quality report is printing" : "A cleaning is running - the test page comes out when it's done") : paper ? "Add paper first - the cleaning ends by printing a test page" : null;
+                        int week = C.CleaningsThisWeek(nm); var times = C.CleanedAt(nm);   // 1.3: cleaning history
+                        if (week >= 2) { var wn = Notice("triangle-exclamation", Amber, Wrap("Cleaned " + week + " times this week. Still faint or missing? The cartridge is probably empty or dried out - its level is only the printer's estimate. Print a quality report to see which one.", "Text")); wn.Margin = new Thickness(0, 0, 0, 6); st.Children.Add(wn); }
+                        else if (times.Count > 0) { var lc = WrapMuted("Last cleaned " + Fmt.When(times[times.Count - 1])); lc.Margin = new Thickness(26, 8, 0, 0); st.Children.Add(lc); }
+                        if (caps.Has(HpClean.Normal)) { var b = Quiet(cleaning && C.CleaningNow == nm && C.JobKind != HpClean.Report ? "Cleaning..." : "Clean print head", why ?? "For faded pages or gaps in the text - uses a little ink, then prints a test page (asks first)", () => C.CleanPrintHead(nm, false)); b.IsEnabled = why == null && !C.Busy; AName(b, "Clean print head"); a.Children.Add(b); }
                         if (caps.Has(HpClean.Deep)) { var b = Quiet("Deeper clean", why ?? "When a normal cleaning didn't clear the gaps - uses more ink (asks first)", () => C.CleanPrintHead(nm, true)); b.IsEnabled = why == null && !C.Busy; AName(b, "Deeper clean"); a.Children.Add(b); }
+                        if (caps.Has(HpClean.Report)) { var b = Quiet(cleaning && C.CleaningNow == nm && C.JobKind == HpClean.Report ? "Printing report..." : "Print quality report", why ?? "One page that shows which cartridge is the problem - black text and a block of each colour (asks first)", () => C.PrintQualityReport(nm)); b.IsEnabled = why == null && !C.Busy; AName(b, "Print quality report"); a.Children.Add(b); }   // 1.3
                     }
                     if (page != null) a.Children.Add(Quiet("Open the printer's own page", "Cartridge details, cleaning and alignment are there", () => C.OpenUrl(C.WebPage(nm))));
                     st.Children.Add(a);
@@ -360,7 +364,7 @@ namespace HallowPrinter
                 sp.Children.Add(Card(st)); cards++;
             }
             if (cards == 0) sp.Children.Add(Notice("circle-info", Accent.Brush, Wrap(r.Looked ? "No printers to ask yet." : "Looking at the printers...", "Text")));
-            var note = WrapMuted("Levels are what the printer itself reports, so they match its own screen. HP+ and Instant Ink printers report the same way - Hallow Printer only reads - it never changes a printer's settings, cartridges or subscription; a cleaning runs only when you click it and say yes. A low-ink notice comes once per cartridge (Settings > Alerts), never during a game. \"Runs out around\" is worked out from the levels kept on this PC at the pace you've been printing; \"Buy soon\" is only a reminder - there's no shop and no link.");
+            var note = WrapMuted("Levels are what the printer itself reports, so they match its own screen. HP+ and Instant Ink printers report the same way - Hallow Printer only reads - it never changes a printer's settings, cartridges or subscription; a cleaning or a quality report runs only when you click it and say yes. A low-ink notice comes once per cartridge (Settings > Alerts), never during a game. \"Runs out around\" is worked out from the levels kept on this PC at the pace you've been printing; \"Buy soon\" is only a reminder - there's no shop and no link.");
             note.Margin = new Thickness(4, 0, 0, 0); sp.Children.Add(note);
             return Scroller(sp);
         }

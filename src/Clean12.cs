@@ -8,6 +8,7 @@
 //   * Paper out sooner: while something waits in Windows' print queue, the printers with jobs are asked again every 20 seconds
 //     (IPP / SNMP only, no network search), so "out of paper" or a jam shows within moments instead of at the next 30-minute look.
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -17,7 +18,7 @@ namespace HallowPrinter
 {
     public static class HpClean
     {
-        public const string Normal = "cleaningPage", Deep = "cleaningPageLevel2";
+        public const string Normal = "cleaningPage", Deep = "cleaningPageLevel2", Report = "pqDiagnosticsPage";   // 1.3: the print quality report
         public const string CapPath = "/DevMgmt/InternalPrintCap.xml", DefaultJobPath = "/DevMgmt/InternalPrintDyn.xml";
         public const string DynNs = "http://www.hp.com/schemas/imaging/con/ledm/internalprintdyn/2008/03/21";
 
@@ -97,19 +98,33 @@ namespace HallowPrinter
         }
         public HpClean.Caps CleanFor(string printer) { HpClean.Caps c; return R.Clean.TryGetValue(printer, out c) ? c : null; }
 
-        // Clean print head / Deeper clean (asks first). Returns null when it started, else why not.
-        public string CleanPrintHead(string printer, bool deep, bool ask = true)
+        // Clean print head / Deeper clean / (1.3) the print quality report - asks first. Returns null when it started, else why not.
+        public string CleanPrintHead(string printer, bool deep, bool ask = true) { return HpJob(printer, deep ? HpClean.Deep : HpClean.Normal, ask); }
+        public string PrintQualityReport(string printer, bool ask = true) { return HpJob(printer, HpClean.Report, ask); }
+        public string JobKind;   // 1.3: what CleaningNow is doing (HpClean.Normal / Deep / Report)
+        string HpJob(string printer, string type, bool ask)
         {
             if (Busy || CleaningNow != null) return "busy";
-            var caps = CleanFor(printer); var type = deep ? HpClean.Deep : HpClean.Normal; string host;
-            if (caps == null || !caps.Has(type) || !R.Hosts.TryGetValue(printer, out host)) { Say("This printer doesn't offer that cleaning over the network - its own page or screen has it."); return "unsupported"; }
+            bool report = type == HpClean.Report, deep = type == HpClean.Deep;
+            var caps = CleanFor(printer); string host;
+            if (caps == null || !caps.Has(type) || !R.Hosts.TryGetValue(printer, out host)) { Say(report ? "This printer doesn't offer its print quality report over the network - its own screen or page has it." : "This printer doesn't offer that cleaning over the network - its own page or screen has it."); return "unsupported"; }
             DeviceReport rep; R.Reports.TryGetValue(printer, out rep);
-            if (rep != null && rep.Ok && (rep.PaperOut || rep.Jammed)) { Say("Add paper first" + (rep.Jammed ? " and clear the jam" : "") + " - the cleaning ends by printing a test page."); return "paper"; }
+            if (rep != null && rep.Ok && (rep.PaperOut || rep.Jammed)) { Say("Add paper first" + (rep.Jammed ? " and clear the jam" : "") + (report ? " - the report is a printed page." : " - the cleaning ends by printing a test page.")); return "paper"; }
             var name = Alerts.Short(printer);
-            if (ask && !Ask.Confirm(Win, deep ? "Deeper clean on " + name + "?" : "Clean the print head on " + name + "?",
-                (deep ? "A longer cleaning for gaps a normal one didn't clear. It uses more ink" : "Clears dried ink from the nozzles - for faded pages or gaps in the text. It uses a little ink") +
-                " and takes a few minutes, then the printer prints a test page. Keep paper in the tray.", deep ? "Deeper clean" : "Clean it", "Not now", AskTone.Plain)) return "no";
-            CleaningNow = printer; Say((deep ? "Deeper clean" : "Cleaning") + " started on " + name + " - it takes a few minutes, then prints a test page.");
+            string title, text, yes;
+            if (report) { title = "Print a print quality report on " + name + "?"; text = "One page with black text and a block of each colour, printed by the printer itself (not through Windows). Whatever is missing or faded on it shows which cartridge is the problem. It uses a little ink. Keep paper in the tray."; yes = "Print it"; }
+            else
+            {
+                title = deep ? "Deeper clean on " + name + "?" : "Clean the print head on " + name + "?";
+                text = (deep ? "A longer cleaning for gaps a normal one didn't clear. It uses more ink" : "Clears dried ink from the nozzles - for faded pages or gaps in the text. It uses a little ink") +
+                    " and takes a few minutes, then the printer prints a test page. Keep paper in the tray.";
+                int n = CleaningsThisWeek(printer);
+                if (n >= 2) text += " This would be cleaning " + (n + 1) + " this week - if pages still come out faint, the cartridge is more likely empty or dried out, and a quality report shows which one.";
+                yes = deep ? "Deeper clean" : "Clean it";
+            }
+            if (ask && !Ask.Confirm(Win, title, text, yes, "Not now", AskTone.Plain)) return "no";
+            CleaningNow = printer; JobKind = type;
+            Say(report ? "Printing the print quality report on " + name + "..." : (deep ? "Deeper clean" : "Cleaning") + " started on " + name + " - it takes a few minutes, then prints a test page.");
             Background(() =>
             {
                 string jobUrl; var err = HpClean.Start(W.Net, host, caps, type, CleanTimeout, out jobUrl);
@@ -127,17 +142,50 @@ namespace HallowPrinter
                 }
                 OnUi(() =>
                 {
-                    CleaningNow = null;
-                    if (err != null) Say("The cleaning didn't start: " + err);
-                    else if (HpClean.Failed(state)) Say("The printer stopped the cleaning (" + state + "). Is there paper in the tray and the ink door closed?");
-                    else if (state == "Completed") Say(name + " is clean - look at the test page. Gaps still there? Try " + (deep ? "it once more, then let it rest for half an hour" : "Deeper clean") + ".");
-                    else Say("The cleaning is running on " + name + " - the test page comes out when it's done.");
+                    CleaningNow = null; JobKind = null;
+                    if (err != null) Say((report ? "The report didn't print: " : "The cleaning didn't start: ") + err);
+                    else if (HpClean.Failed(state)) Say("The printer stopped " + (report ? "the report" : "the cleaning") + " (" + state + "). Is there paper in the tray and the ink door closed?");
+                    else
+                    {
+                        if (!report) MarkCleaned(printer, deep);
+                        if (report) Say(state == "Completed" ? ReportDone(name) : "The print quality report is printing on " + name + ".");
+                        else if (state == "Completed") Say(CleanDone(printer, name, deep));
+                        else Say("The cleaning is running on " + name + " - the test page comes out when it's done.");
+                    }
                     Refresh(false);
                 });
-            }, "clean");
+            }, report ? "report" : "clean");
             return null;
         }
 
+        // 1.3: what the report shows, in plain words (the printer can't tell us - the page can)
+        public static string ReportDone(string name)
+        {
+            return "The print quality report is out on " + name + ". Black text or the black block missing or faded? The black cartridge is empty or dried out, whatever its level says. " +
+                "A colour block missing or streaky? The tri-colour one. Everything solid? The printer is fine - look at the app you printed from.";
+        }
+        string CleanDone(string printer, string name, bool deep)
+        {
+            int n = CleaningsThisWeek(printer);
+            if (n >= 3) return name + " is clean - that's " + n + " cleanings this week. If pages still come out faint, another cleaning won't fix it: the cartridge is probably empty or dried out (its level is only the printer's estimate). Print a quality report to see which one.";
+            return name + " is clean - look at the test page. Gaps still there? Try " + (deep ? "it once more, then let it rest for half an hour" : "Deeper clean") + ".";
+        }
+
+        // 1.3: cleaning history (settings.json, this PC only) - so "cleaned 3 times this week" can say the cartridge is the problem
+        public void MarkCleaned(string printer, bool deep)
+        {
+            if (S.Cleanings == null) S.Cleanings = new List<CleanMark>();
+            S.Cleanings.Add(new CleanMark { Printer = printer, At = Now().ToString("s"), Deep = deep });
+            if (S.Cleanings.Count > 50) S.Cleanings.RemoveRange(0, S.Cleanings.Count - 50);
+            S.Save();
+        }
+        public List<DateTime> CleanedAt(string printer)
+        {
+            var r = new List<DateTime>(); if (S.Cleanings == null) return r;
+            foreach (var m in S.Cleanings) { DateTime t; if (m != null && string.Equals(m.Printer, printer, StringComparison.OrdinalIgnoreCase) && DateTime.TryParse(m.At, CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) r.Add(t); }
+            r.Sort(); return r;
+        }
+        public int CleaningsThisWeek(string printer) { var since = Now().AddDays(-7); return CleanedAt(printer).Count(t => t > since); }
         // 1.2: a job waiting in the queue -> ask its printer again (every 20 s, from the job watch), so paper out / a jam shows now
         bool quickAsking; public int QuickChecks;   // tests
         public void QuickCheck(IList<JobInfo> jobs)
@@ -176,4 +224,9 @@ namespace HallowPrinter
             }, "quick check");
         }
     }
+}
+
+namespace HallowPrinter
+{
+    public class CleanMark { public string Printer, At; public bool Deep; }   // 1.3: one cleaning (settings.json)
 }

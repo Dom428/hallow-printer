@@ -7,6 +7,12 @@ from your own PC over your own home network.
 It's part of the Hallow family: a window with a tray icon, light and dark looks with the Hallow accent, the family pipe,
 `status.json` (counts and states only), crash reports that stay on this PC, and its own updates from GitHub that ask first.
 
+## What's new in 1.3
+
+- **Print quality report** on the Ink and paper card: `pqDiagnosticsPage`, the third internal job HP printers list at `/DevMgmt/InternalPrintCap.xml`, sent and followed exactly like a cleaning (asks first, not while out of paper). When it's out, Hallow Printer says how to read it: black missing = the black cartridge, a colour block missing = the tri-colour one, all solid = the printer is fine.
+- **Cleaning history**: each cleaning is kept in settings.json (printer, time, normal / deeper - at most 50, this PC only). The card shows "Last cleaned ...", and from two cleanings in seven days a notice says the cartridge is probably empty or dried out (its level is only the printer's estimate) and points to the quality report; the third cleaning's question and result say so too.
+- **Fixed: a crash on quit** (Close to tray off): Quit ran while WPF was still closing the window.
+
 ## What's new in 1.2
 
 - **Clean print head** and **Deeper clean** on the Ink and paper card, for HP printers that offer them over the network: the printer lists the internal jobs it takes at `/DevMgmt/InternalPrintCap.xml` (HP's LEDM - what the printer's own page uses; no sign-in, no HP account), and only `cleaningPage` / `cleaningPageLevel2` are ever sent, as a POST to the job address it lists. Hallow Printer asks first, waits while the printer is out of paper or jammed (a cleaning ends with a test page), follows the job (`j:JobState`: Processing -> Completed, or Canceled / ProcessingError) and says when it's done. The list is asked once per printer, and only of HP printers.

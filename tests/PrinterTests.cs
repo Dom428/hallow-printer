@@ -114,7 +114,7 @@ namespace HallowPrinter.Tests
             try
             {
                 Ok(Paths.TestMode && Paths.Dir == Dir && Paths.DefaultScans.StartsWith(Dir), "test mode is on (settings and scans are in the temp folder)");
-                Ok(typeof(Program).Assembly.GetName().Version.ToString() == "1.2.0.0" && FileVersion() == "1.2.0.0" && Program.Version == "1.2", "version 1.2 / FileVersion 1.2.0.0");
+                Ok(typeof(Program).Assembly.GetName().Version.ToString() == "1.3.0.0" && FileVersion() == "1.3.0.0" && Program.Version == "1.3", "version 1.3 / FileVersion 1.2.0.0");
                 Safety();
                 ArgParser();
                 HomeNetwork();
@@ -141,7 +141,9 @@ namespace HallowPrinter.Tests
                 UpdateCheck();
                 Tests11();
                 Tests12();   // tests\PrinterTests12.cs (1.2: Clean print head, quick paper check)
+                Tests13();   // tests\PrinterTests13.cs (1.3: print quality report, cleaning history)
                 UiSmoke();
+                CloseQuits();   // tests\QuitTests.cs (1.3: closing the window no longer crashes) - last: quitting stops the app's pipe
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL exception: " + e); }
             Family.Stopping = true;
@@ -653,8 +655,8 @@ namespace HallowPrinter.Tests
                 Environment.SetEnvironmentVariable("HALLOW_PRINTER_TEST_GITHUB", gh.Url);
                 var r = Updater.Latest(new RealNet());
                 Ok(r != null && !Updater.IsNewer(r), "update check: the same version isn't an update");
-                tag = "v1.3"; r = Updater.Latest(new RealNet());
-                Ok(r != null && Updater.IsNewer(r) && r.Zip != null, "update check: v1.3 with a zip is");
+                tag = "v9.0"; r = Updater.Latest(new RealNet());
+                Ok(r != null && Updater.IsNewer(r) && r.Zip != null, "update check: v9.0 with a zip is");
                 Environment.SetEnvironmentVariable("HALLOW_PRINTER_TEST_GITHUB", null);
             }
         }

@@ -1,4 +1,11 @@
-HALLOW PRINTER 1.2 - your printers, ink, print queue and scanning - no vendor app, no account
+HALLOW PRINTER 1.3 - your printers, ink, print queue and scanning - no vendor app, no account
+
+WHAT'S NEW IN 1.3
+- PRINT QUALITY REPORT: one button on the Ink and paper card (HP printers that offer it). The printer prints its own
+  page of black text and colour blocks; whatever is missing or faded shows which cartridge is the problem.
+- CLEANING HISTORY: "Last cleaned ..." on the card, and after two or three cleanings in a week Hallow Printer says plainly
+  that another cleaning won't help - the cartridge is probably empty or dried out, whatever its level says.
+- Fixed: closing the window (with Close to tray off) could crash instead of quitting.
 
 WHAT'S NEW IN 1.2
 - CLEAN PRINT HEAD: faded pages or gaps in the text? Ink and paper > Clean print head (or Deeper clean when a normal

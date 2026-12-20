@@ -59,6 +59,10 @@
 - The quick paper check: printers with waiting jobs asked every 20 s (IPP / SNMP only)
 - Not tried on a real printer by the tests (DemoNet answers in memory); checked by hand on a DeskJet 4100: `InternalPrintCap.xml` lists both cleanings
 
+## 1.3 - done
+- Print quality report (`pqDiagnosticsPage`), cleaning history and the "it's the cartridge" hint, the quit crash
+- Checked by hand on a DeskJet 4100 (12-20): `pqDiagnosticsPage` prints; the black cartridge printed nothing on it while reporting 20%
+
 ## Next
 - Two-sided feeder scanning (AdfDuplex) and the printer's own duplex unit when it has one
 - Print history per printer as a small chart; pages per cartridge
