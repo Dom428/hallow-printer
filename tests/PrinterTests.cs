@@ -114,7 +114,7 @@ namespace HallowPrinter.Tests
             try
             {
                 Ok(Paths.TestMode && Paths.Dir == Dir && Paths.DefaultScans.StartsWith(Dir), "test mode is on (settings and scans are in the temp folder)");
-                Ok(typeof(Program).Assembly.GetName().Version.ToString() == "1.3.0.0" && FileVersion() == "1.3.0.0" && Program.Version == "1.3", "version 1.3 / FileVersion 1.2.0.0");
+                Ok(typeof(Program).Assembly.GetName().Version.ToString() == "1.4.0.0" && FileVersion() == "1.4.0.0" && Program.Version == "1.4", "version 1.4 / FileVersion 1.2.0.0");
                 Safety();
                 ArgParser();
                 HomeNetwork();
@@ -142,6 +142,7 @@ namespace HallowPrinter.Tests
                 Tests11();
                 Tests12();   // tests\PrinterTests12.cs (1.2: Clean print head, quick paper check)
                 Tests13();   // tests\PrinterTests13.cs (1.3: print quality report, cleaning history)
+                Tests14();   // tests\PrinterTests14.cs (1.4: how did the page come out, cartridges that print faint)
                 UiSmoke();
                 CloseQuits();   // tests\QuitTests.cs (1.3: closing the window no longer crashes) - last: quitting stops the app's pipe
             }

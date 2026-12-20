@@ -7,6 +7,10 @@ from your own PC over your own home network.
 It's part of the Hallow family: a window with a tray icon, light and dark looks with the Hallow accent, the family pipe,
 `status.json` (counts and states only), crash reports that stay on this PC, and its own updates from GitHub that ask first.
 
+## What's new in 1.4
+
+- **"How did the page come out?"** on the Ink and paper card for 2 hours after a print quality report or a cleaning finishes: Black faint or missing / Colour faint or missing / Looks fine. The answer marks those cartridges (settings.json: the printer's ink-history key, the cartridge's name, when - this PC only; status.json only gets `suppliesSuspect`, a count). A marked cartridge shows "Printed faint or nothing ... probably empty or dried out, whatever its level says" with **It's fixed**; a new cartridge clears it by itself (ink history sees the level jump after the mark). Black is told apart by whole words in the name ("black ink", "Black Cartridge" - not the "tri" inside "cartridge") or a single #000000 colour.
+
 ## What's new in 1.3
 
 - **Print quality report** on the Ink and paper card: `pqDiagnosticsPage`, the third internal job HP printers list at `/DevMgmt/InternalPrintCap.xml`, sent and followed exactly like a cleaning (asks first, not while out of paper). When it's out, Hallow Printer says how to read it: black missing = the black cartridge, a colour block missing = the tri-colour one, all solid = the printer is fine.

@@ -150,6 +150,7 @@ namespace HallowPrinter
                         if (!report) MarkCleaned(printer, deep);
                         if (report) Say(state == "Completed" ? ReportDone(name) : "The print quality report is printing on " + name + ".");
                         else if (state == "Completed") Say(CleanDone(printer, name, deep));
+                        if (state == "Completed") AskAboutPage(printer);   // 1.4: the Ink card asks how the page came out
                         else Say("The cleaning is running on " + name + " - the test page comes out when it's done.");
                     }
                     Refresh(false);

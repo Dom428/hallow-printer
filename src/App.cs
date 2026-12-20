@@ -26,14 +26,14 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("Hallow Printer")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("Your printers, ink, print queue and scanning - no vendor app, no account")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 namespace HallowPrinter
 {
     public static class Program
     {
-        public const string Version = "1.3";
+        public const string Version = "1.4";
         static readonly string[] Known = { "--cmd", "--snap", "--tray", "--admin" };
         [STAThread]
         public static int Main(string[] args)
@@ -270,6 +270,7 @@ namespace HallowPrinter
         {
             R = r; Checking = false; LastCheck = Now();
             RecordInk(r);   // 1.1: ink history
+            ClearReplaced();   // 1.4: a new cartridge clears "printed faint"
             AlertsNow = Alerts.From(S, r.Printers, r.Reports, r.Dups);
             AlertsNow.AddRange(BuyAlerts(r));   // 1.1: "Buy soon"
             ObserveJobs(r.Jobs);   // 1.1: print history
@@ -661,7 +662,8 @@ namespace HallowPrinter
                 { "alerts", AlertsNow.Count }, { "busy", Busy }, { "gameRunning", GameNow }, { "trayMode", TrayIcon != null },
                 { "look", Look.IsLight ? "light" : "dark" }, { "lastCrash", Crash.Last().HasValue ? Family.Time(Crash.Last().Value) : null },
                 // 1.1 (counts only - never a document name, printer or cartridge)
-                { "startWithWindows", StartsWithWindows }, { "buySoon", k.BuySoon }, { "wsdDevices", k.Wsd }, { "printHistory", k.History }, { "pagesThisWeek", k.PagesWeek } });
+                { "startWithWindows", StartsWithWindows }, { "buySoon", k.BuySoon }, { "wsdDevices", k.Wsd }, { "printHistory", k.History }, { "pagesThisWeek", k.PagesWeek },
+                { "suppliesSuspect", SuspectCount() } });   // 1.4: cartridges you saw print faint (a count)
         }
         public void WriteStatus(bool force)
         {

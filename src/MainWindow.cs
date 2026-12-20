@@ -340,7 +340,7 @@ namespace HallowPrinter
                         rr.Children.Add(Wrap(reason, "Text")); st.Children.Add(rr);
                     }
                     if (rep.Supplies.Count == 0) { var n = WrapMuted("The printer didn't list its cartridges."); n.Margin = new Thickness(26, 0, 0, 0); st.Children.Add(n); }
-                    foreach (var s in rep.Supplies) { st.Children.Add(SupplyRow(s)); var fr = InkForecastRow(p.Name, rep, s); if (fr != null) st.Children.Add(fr); }   // 1.1: the forecast
+                    foreach (var s in rep.Supplies) { st.Children.Add(SupplyRow(s)); var fr = InkForecastRow(p.Name, rep, s); if (fr != null) st.Children.Add(fr); var fm = InkMarkRow(p.Name, s); if (fm != null) st.Children.Add(fm); }   // 1.1: the forecast; 1.4: printed faint
                     if (rep.MediaReady.Count > 0) { var m = WrapMuted("Paper loaded: " + string.Join(", ", rep.MediaReady.Select(Media))); m.Margin = new Thickness(26, 8, 0, 0); st.Children.Add(m); }
                 }
                 var page = C.WebPage(p.Name); var caps = C.CleanFor(p.Name);
@@ -351,6 +351,15 @@ namespace HallowPrinter
                     {
                         bool paper = rep != null && rep.Ok && (rep.PaperOut || rep.Jammed), cleaning = C.CleaningNow != null;
                         string why = cleaning ? (C.JobKind == HpClean.Report ? "The print quality report is printing" : "A cleaning is running - the test page comes out when it's done") : paper ? "Add paper first - the cleaning ends by printing a test page" : null;
+                        if (C.AskingAboutPage(nm))   // 1.4: how did the test page / quality report come out?
+                        {
+                            var q = Wrap("How did the page come out?", "Text"); q.Margin = new Thickness(26, 10, 0, 0); st.Children.Add(q);
+                            var qa = Actions(26);
+                            var b1 = Quiet("Black faint or missing", "The black text or block is pale, streaky or not there", () => C.PageCameOut(nm, "black")); AName(b1, "Black faint or missing"); qa.Children.Add(b1);
+                            var b2 = Quiet("Colour faint or missing", "A colour block is pale, streaky or not there", () => C.PageCameOut(nm, "colour")); AName(b2, "Colour faint or missing"); qa.Children.Add(b2);
+                            var b3 = Quiet("Looks fine", "Everything printed solid", () => C.PageCameOut(nm, "fine")); AName(b3, "Looks fine"); qa.Children.Add(b3);
+                            st.Children.Add(qa);
+                        }
                         int week = C.CleaningsThisWeek(nm); var times = C.CleanedAt(nm);   // 1.3: cleaning history
                         if (week >= 2) { var wn = Notice("triangle-exclamation", Amber, Wrap("Cleaned " + week + " times this week. Still faint or missing? The cartridge is probably empty or dried out - its level is only the printer's estimate. Print a quality report to see which one.", "Text")); wn.Margin = new Thickness(0, 0, 0, 6); st.Children.Add(wn); }
                         else if (times.Count > 0) { var lc = WrapMuted("Last cleaned " + Fmt.When(times[times.Count - 1])); lc.Margin = new Thickness(26, 8, 0, 0); st.Children.Add(lc); }
@@ -373,6 +382,17 @@ namespace HallowPrinter
             var s = (m ?? "").ToLowerInvariant();
             if (s.Contains("a4")) return "A4"; if (s.Contains("letter")) return "Letter"; if (s.Contains("legal")) return "Legal"; if (s.Contains("4x6") || s.Contains("100x150")) return "Photo 4×6"; if (s.Contains("a5")) return "A5";
             return m;
+        }
+        // 1.4: under a cartridge you saw print faint
+        UIElement InkMarkRow(string printer, Supply s)
+        {
+            var m = C.MarkFor(printer, s); if (m == null) return null;
+            var at = InkHistory.Parse(m.At);
+            var sp = new StackPanel();
+            sp.Children.Add(Wrap("Printed faint or nothing" + (at != null ? " on " + at.Value.ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture) : "") + " - probably empty or dried out, whatever its level says. A new cartridge clears this by itself.", "Text"));
+            var a = Actions(0); var nm = printer; var sup = s;
+            var b = Quiet("It's fixed", "It prints fine again - forget this", () => C.InkFixed(nm, sup)); AName(b, "It's fixed"); a.Children.Add(b); sp.Children.Add(a);
+            var n = Notice("triangle-exclamation", Amber, sp); n.Margin = new Thickness(26, 4, 0, 6); return n;
         }
         UIElement SupplyRow(Supply s)
         {

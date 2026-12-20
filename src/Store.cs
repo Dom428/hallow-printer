@@ -58,6 +58,7 @@ namespace HallowPrinter
         public bool BackReversed = true;                      // two-sided by hand: the backs last-first
         public bool UseWsd = true;                            // WS-Discovery as a second way to find printers
         public List<CleanMark> Cleanings = new List<CleanMark>();   // 1.3: when each printer was cleaned (this PC only)
+        public List<InkMark> InkMarks = new List<InkMark>();        // 1.4: cartridges you saw print faint (until a new one is noticed)
 
         public string ScansDir { get { return string.IsNullOrWhiteSpace(ScanFolder) ? Paths.DefaultScans : ScanFolder; } }
         public List<string> Extra()
@@ -91,6 +92,7 @@ namespace HallowPrinter
             var pp = (s.PrintPaper ?? "").ToLowerInvariant(); s.PrintPaper = pp == "a4" || pp == "letter" ? pp : PrintPlan.DefaultPaper();
             if (s.PrintTo == null) s.PrintTo = "";
             if (s.Cleanings == null) s.Cleanings = new List<CleanMark>(); s.Cleanings.RemoveAll(m => m == null || string.IsNullOrEmpty(m.Printer));   // 1.3
+            if (s.InkMarks == null) s.InkMarks = new List<InkMark>(); s.InkMarks.RemoveAll(m => m == null || string.IsNullOrEmpty(m.Key) || string.IsNullOrEmpty(m.Supply));   // 1.4
             return s;
         }
         public void Save()

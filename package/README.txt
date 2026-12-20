@@ -1,4 +1,9 @@
-HALLOW PRINTER 1.3 - your printers, ink, print queue and scanning - no vendor app, no account
+HALLOW PRINTER 1.4 - your printers, ink, print queue and scanning - no vendor app, no account
+
+WHAT'S NEW IN 1.4
+- HOW DID THE PAGE COME OUT? After a print quality report or a cleaning, the Ink and paper card asks: Black faint or
+  missing / Colour faint or missing / Looks fine. A cartridge you saw print faint gets a plain warning - probably empty or
+  dried out, whatever its level says (a printer only estimates it) - until a new cartridge is noticed or you click It's fixed.
 
 WHAT'S NEW IN 1.3
 - PRINT QUALITY REPORT: one button on the Ink and paper card (HP printers that offer it). The printer prints its own

@@ -63,6 +63,9 @@
 - Print quality report (`pqDiagnosticsPage`), cleaning history and the "it's the cartridge" hint, the quit crash
 - Checked by hand on a DeskJet 4100 (12-20): `pqDiagnosticsPage` prints; the black cartridge printed nothing on it while reporting 20%
 
+## 1.4 - done
+- "How did the page come out?" and cartridges that print faint whatever their level says (from the DeskJet's black on 12-20)
+
 ## Next
 - Two-sided feeder scanning (AdfDuplex) and the printer's own duplex unit when it has one
 - Print history per printer as a small chart; pages per cartridge
