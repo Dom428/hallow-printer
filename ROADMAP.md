@@ -69,5 +69,5 @@
 ## Next
 - Two-sided feeder scanning (AdfDuplex) and the printer's own duplex unit when it has one
 - Print history per printer as a small chart; pages per cartridge
-- Hallow Hub card and Hallow Setup / Updates listing
+- ~~Hallow Hub card and Hallow Setup / Updates listing~~ - done (Hub 2.42 card, Setup lists it)
 - An IPP Everywhere queue ("Add with IPP") as an alternative to the TCP/IP port for driverless printers
