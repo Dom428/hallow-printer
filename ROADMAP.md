@@ -68,6 +68,17 @@
 
 ## Next
 - Two-sided feeder scanning (AdfDuplex) and the printer's own duplex unit when it has one
-- Print history per printer as a small chart; pages per cartridge
+- ~~Print history per printer as a small chart; pages per cartridge~~ - done in 1.5
 - ~~Hallow Hub card and Hallow Setup / Updates listing~~ - done (Hub 2.42 card, Setup lists it)
 - An IPP Everywhere queue ("Add with IPP") as an alternative to the TCP/IP port for driverless printers
+
+## 1.5 - done
+- Pages printed per printer as a chart (per day / week, 30 / 90 / 365 days) from the printer's page counter: IPP
+  `printer-impressions-completed` / `-col` / `printer-media-sheets-completed`, SNMP `prtMarkerLifeCount`, HP LEDM
+  `ProductUsageDyn.xml`; readings kept in `page-history.json`; counter resets and impossible jumps never count as pages, gaps
+  spread evenly; new cartridges and cleanings on the same time line
+- Pages per cartridge since it went in (colour pages for the colour cartridge when counted separately) and pages left at this
+  rate (an estimate; "not enough history yet" below 3 readings / 3 days / a 5-point drop); `pagesLast30` in status.json
+- Not verified yet (needs the real printers): which counter the DeskJet 4100 actually answers (IPP impressions or
+  `ProductUsageDyn.xml`, and whether its PrinterSubunit has Monochrome / ColorImpressions), the Brother's SNMP counter unit,
+  and how well "pages left" matches a real cartridge (levels in 10% steps make early estimates rough)

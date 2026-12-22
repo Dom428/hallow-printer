@@ -26,14 +26,14 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("Hallow Printer")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("Your printers, ink, print queue and scanning - no vendor app, no account")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 namespace HallowPrinter
 {
     public static class Program
     {
-        public const string Version = "1.4";
+        public const string Version = "1.5";
         static readonly string[] Known = { "--cmd", "--snap", "--tray", "--admin" };
         [STAThread]
         public static int Main(string[] args)
@@ -177,6 +177,7 @@ namespace HallowPrinter
             Current = this; S = PrinterSettings.Fix(s); W = w; SnapMode = snap;
             // 1.1: the ink and print history (kept on this PC; --snap starts with none and never writes)
             InkHist = snap ? new InkHistoryFile() : InkHistory.Load(); PrintHist = snap ? new PrintHistoryFile() : PrintHistory.Load();
+            PageHist = snap ? new PageHistoryFile() : PageHistory.Load();   // 1.5: page counters
             Print.O.Paper = S.PrintPaper; Print.O.BackReversed = S.BackReversed;
         }
         public void Start(bool showWindow)
@@ -241,6 +242,7 @@ namespace HallowPrinter
                 if (!asked.TryGetValue(addr, out rep))
                 {
                     rep = AskDevice(d, addr);
+                    ReadHpUsage(p, addr, rep);   // 1.5: an HP printer without a page counter over IPP / SNMP
                     asked[addr] = rep;
                 }
                 r.Reports[p.Name] = rep;
@@ -270,6 +272,7 @@ namespace HallowPrinter
         {
             R = r; Checking = false; LastCheck = Now();
             RecordInk(r);   // 1.1: ink history
+            RecordPages(r);   // 1.5: page counters
             ClearReplaced();   // 1.4: a new cartridge clears "printed faint"
             AlertsNow = Alerts.From(S, r.Printers, r.Reports, r.Dups);
             AlertsNow.AddRange(BuyAlerts(r));   // 1.1: "Buy soon"
@@ -663,7 +666,8 @@ namespace HallowPrinter
                 { "look", Look.IsLight ? "light" : "dark" }, { "lastCrash", Crash.Last().HasValue ? Family.Time(Crash.Last().Value) : null },
                 // 1.1 (counts only - never a document name, printer or cartridge)
                 { "startWithWindows", StartsWithWindows }, { "buySoon", k.BuySoon }, { "wsdDevices", k.Wsd }, { "printHistory", k.History }, { "pagesThisWeek", k.PagesWeek },
-                { "suppliesSuspect", SuspectCount() } });   // 1.4: cartridges you saw print faint (a count)
+                { "suppliesSuspect", SuspectCount() },   // 1.4: cartridges you saw print faint (a count)
+                { "pagesLast30", PagesLast30() } });   // 1.5: pages the printers counted in the last 30 days (a count, all printers)
         }
         public void WriteStatus(bool force)
         {

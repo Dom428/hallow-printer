@@ -1,4 +1,12 @@
-HALLOW PRINTER 1.4 - your printers, ink, print queue and scanning - no vendor app, no account
+HALLOW PRINTER 1.5 - your printers, ink, print queue and scanning - no vendor app, no account
+
+WHAT'S NEW IN 1.5
+- PAGES PRINTED: a chart on each printer's Ink and paper card - pages per day or per week over the last 30 days, 90 days
+  or a year, from the printer's own page counter (kept on this PC at each look). New cartridges and the cleanings Hallow
+  Printer ran are marked on the same time line; days the PC was off are spread out and drawn lighter.
+- PAGES PER CARTRIDGE: under each cartridge, how many pages it has printed since it went in (colour pages for a colour
+  cartridge when the printer counts them) and an estimate of the pages left at the rate it has gone - or "not enough
+  history yet" until there are a few readings over a few days.
 
 WHAT'S NEW IN 1.4
 - HOW DID THE PAGE COME OUT? After a print quality report or a cleaning, the Ink and paper card asks: Black faint or

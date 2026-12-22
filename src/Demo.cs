@@ -74,6 +74,7 @@ namespace HallowPrinter
         public readonly List<string> Seen = new List<string>(); public byte[] PageJpeg; int jobs;
         public readonly List<string> CleanJobs = new List<string>(); public HttpResult CleanAnswer; public int CleanPolls, CleanDoneAfter = 2; public string CleanEnd = "Completed";   // 1.2
         public bool FeederCaps; public int FeederPages = 3; int feederLeft = -1;   // 1.1: a scanner with a document feeder
+        public int Printed; public bool HpUsage = true;   // 1.5: pages printed since the start (added to every counter); the HP answers its usage page
         public HttpResult Send(string method, string url, string contentType, byte[] body, int timeoutMs)
         {
             lock (Seen) Seen.Add(method + " " + url);
@@ -83,8 +84,9 @@ namespace HallowPrinter
                 IppMessage req; try { req = Ipp.Decode(body); } catch { return new HttpResult { Status = 400 }; }
                 var info = Demo.Ipp.FirstOrDefault(x => x.Item1 == host);
                 if (info == null) return new HttpResult { Status = -1, Error = "Nothing answered at that address." };
-                return new HttpResult { Status = 200, Body = Ipp.Encode(Demo.IppAnswer(req.RequestId, info.Item2)), ContentType = "application/ipp" };
+                return new HttpResult { Status = 200, Body = Ipp.Encode(Demo.IppAnswer(req.RequestId, info.Item2, Printed)), ContentType = "application/ipp" };
             }
+            if (u.AbsolutePath == PageHistory.HpUsagePath && method == "GET") return host == Demo.HpIp && HpUsage ? new HttpResult { Status = 200, Body = Encoding.UTF8.GetBytes(Demo.HpUsageXml(Demo.HpPages + Printed, Demo.HpColorPages + Printed / 3)) } : new HttpResult { Status = 404 };   // 1.5
             if (u.AbsolutePath == HpClean.CapPath && method == "GET") return host == Demo.HpIp ? new HttpResult { Status = 200, Body = Encoding.UTF8.GetBytes(Demo.CleanCap) } : new HttpResult { Status = 404 };   // 1.2
             if (u.AbsolutePath == HpClean.DefaultJobPath && method == "POST" && host == Demo.HpIp) { CleanJobs.Add(Encoding.UTF8.GetString(body ?? new byte[0])); return CleanAnswer != null ? CleanAnswer : new HttpResult { Status = 201, Location = "/Jobs/JobList/" + (100 + CleanJobs.Count) }; }
             if (u.AbsolutePath.StartsWith("/Jobs/JobList/") && method == "GET") { CleanPolls++; return new HttpResult { Status = 200, Body = Encoding.UTF8.GetBytes("<j:Job xmlns:j=\"http://www.hp.com/schemas/imaging/con/ledm/jobs/2009/04/30\"><j:JobState>" + (CleanPolls >= CleanDoneAfter ? CleanEnd : "Processing") + "</j:JobState></j:Job>") }; }
@@ -110,13 +112,14 @@ namespace HallowPrinter
         public const string Brother = "Brother HL-L2350DW series";
         public const string HpIp = "192.168.1.23", BrotherOld = "192.168.1.41", BrotherIp = "192.168.1.57", CanonIp = "192.168.1.88";
 
-        public class Supplies { public string State = "idle"; public string[] Reasons = new string[0]; public string[] Names, Colors, Types; public int[] Levels, Lows; public string Model, Info, Media = "na_letter_8.5x11in"; }
+        public class Supplies { public string State = "idle"; public string[] Reasons = new string[0]; public string[] Names, Colors, Types; public int[] Levels, Lows; public string Model, Info, Media = "na_letter_8.5x11in"; public int Impressions = -1, Mono = -1, Color = -1; }   // 1.5: page counters (-1 = not sent)
         public static readonly List<Tuple<string, Supplies>> Ipp = new List<Tuple<string, Supplies>> {
             Tuple.Create(HpIp, new Supplies { Model = "HP DeskJet 4100 series", Names = new[] { "Black Cartridge", "Tri-color Cartridge" }, Colors = new[] { "#000000", "#00FFFF#FF00FF#FFFF00" }, Types = new[] { "ink-cartridge", "ink-cartridge" }, Levels = new[] { 62, 12 }, Lows = new[] { 5, 5 }, Info = "http://" + HpIp + "/" }),
-            Tuple.Create(BrotherIp, new Supplies { Model = "Brother HL-L2350DW series", Names = new[] { "Black Toner" }, Colors = new[] { "#000000" }, Types = new[] { "toner-cartridge" }, Levels = new[] { 38 }, Lows = new[] { 10 }, Reasons = new[] { "media-empty-error" }, State = "stopped", Info = "http://" + BrotherIp + "/" }),
-            Tuple.Create(CanonIp, new Supplies { Model = "Canon TS5300 series", Names = new[] { "PGBK", "BK", "C", "M", "Y" }, Colors = new[] { "#000000", "#000000", "#00FFFF", "#FF00FF", "#FFFF00" }, Types = new[] { "ink-cartridge", "ink-cartridge", "ink-cartridge", "ink-cartridge", "ink-cartridge" }, Levels = new[] { 70, 55, 40, 0, 80 }, Lows = new[] { 10, 10, 10, 10, 10 } }),
+            Tuple.Create(BrotherIp, new Supplies { Model = "Brother HL-L2350DW series", Names = new[] { "Black Toner" }, Colors = new[] { "#000000" }, Types = new[] { "toner-cartridge" }, Levels = new[] { 38 }, Lows = new[] { 10 }, Reasons = new[] { "media-empty-error" }, State = "stopped", Info = "http://" + BrotherIp + "/", Impressions = 8215 }),
+            Tuple.Create(CanonIp, new Supplies { Model = "Canon TS5300 series", Names = new[] { "PGBK", "BK", "C", "M", "Y" }, Colors = new[] { "#000000", "#000000", "#00FFFF", "#FF00FF", "#FFFF00" }, Types = new[] { "ink-cartridge", "ink-cartridge", "ink-cartridge", "ink-cartridge", "ink-cartridge" }, Levels = new[] { 70, 55, 40, 0, 80 }, Lows = new[] { 10, 10, 10, 10, 10 }, Mono = 640, Color = 1105 }),
         };
-        public static IppMessage IppAnswer(int requestId, Supplies s)
+        public static IppMessage IppAnswer(int requestId, Supplies s) { return IppAnswer(requestId, s, 0); }
+        public static IppMessage IppAnswer(int requestId, Supplies s, int printed)
         {
             var m = new IppMessage { Code = 0, RequestId = requestId };
             var op = new IppGroup { Tag = HallowPrinter.Ipp.OperationGroup };
@@ -137,6 +140,15 @@ namespace HallowPrinter
             g.Attrs.Add(HallowPrinter.Ipp.Attr(HallowPrinter.Ipp.MemberAttrName, "", "media-size-name"));
             g.Attrs.Add(HallowPrinter.Ipp.Attr(HallowPrinter.Ipp.Keyword, "", s.Media));
             g.Attrs.Add(HallowPrinter.Ipp.Attr(HallowPrinter.Ipp.EndCollection, "", new byte[0]));
+            // 1.5: page counters - a plain count, or the black-and-white / colour split as a collection
+            if (s.Impressions >= 0) g.Attrs.Add(HallowPrinter.Ipp.Attr(HallowPrinter.Ipp.Integer, "printer-impressions-completed", s.Impressions + printed));
+            if (s.Mono >= 0 || s.Color >= 0)
+            {
+                g.Attrs.Add(HallowPrinter.Ipp.Attr(HallowPrinter.Ipp.BegCollection, "printer-impressions-completed-col", new byte[0]));
+                if (s.Mono >= 0) { g.Attrs.Add(HallowPrinter.Ipp.Attr(HallowPrinter.Ipp.MemberAttrName, "", "monochrome")); g.Attrs.Add(HallowPrinter.Ipp.Attr(HallowPrinter.Ipp.Integer, "", s.Mono + printed / 2)); }
+                if (s.Color >= 0) { g.Attrs.Add(HallowPrinter.Ipp.Attr(HallowPrinter.Ipp.MemberAttrName, "", "full-color")); g.Attrs.Add(HallowPrinter.Ipp.Attr(HallowPrinter.Ipp.Integer, "", s.Color + printed - printed / 2)); }
+                g.Attrs.Add(HallowPrinter.Ipp.Attr(HallowPrinter.Ipp.EndCollection, "", new byte[0]));
+            }
             m.Groups.Add(g);
             return m;
         }

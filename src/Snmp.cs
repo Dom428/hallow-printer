@@ -37,6 +37,17 @@ namespace HallowPrinter
         public const string ColorantValue = "1.3.6.1.2.1.43.12.1.1.4.1";   // .<index> = "cyan", "black" ...
         public const string ErrorState = "1.3.6.1.2.1.25.3.5.1.2";         // hrPrinterDetectedErrorState.<device>
         public const string SysDescr = "1.3.6.1.2.1.1.1.0";
+        public const string MarkerLifeCount = "1.3.6.1.2.1.43.10.2.1.4", MarkerCounterUnit = "1.3.6.1.2.1.43.10.2.1.3";   // 1.5: prtMarkerLifeCount / prtMarkerCounterUnit.<device>.<marker>
+        // 1.5: the first marker's life count, only when its unit is impressions (7) or sheets (8) - or not said; -1 = none
+        public static long LifeCount(List<SnmpVar> counts, List<SnmpVar> units)
+        {
+            var c = counts == null ? null : counts.FirstOrDefault(v => v != null && v.Num.HasValue && v.Num.Value >= 0);
+            if (c == null) return -1;
+            var suffix = c.Oid.Substring(MarkerLifeCount.Length);
+            var u = units == null ? null : units.FirstOrDefault(v => v != null && v.Oid == MarkerCounterUnit + suffix && v.Num.HasValue);
+            if (u != null && u.Num.Value != 7 && u.Num.Value != 8) return -1;
+            return c.Num.Value;
+        }
         public static int TestPort;   // test mode only: the tests' fake responder on 127.0.0.1 (the real port is 161)
 
         // ---------------------------------------------------------------- BER
@@ -199,6 +210,8 @@ namespace HallowPrinter
             var table = Walk(udp, host, port, community, version, SuppliesEntry, 400, timeoutMs);
             var colorants = Walk(udp, host, port, community, version, ColorantValue, 64, timeoutMs).ToDictionary(v => v.Oid.Substring(ColorantValue.Length + 1), v => v.Str ?? "");
             FillSupplies(r, table, colorants);
+            // 1.5: the page counter (Printer-MIB prtMarkerLifeCount of the first marker, when its unit is impressions or sheets)
+            r.PagesTotal = LifeCount(Walk(udp, host, port, community, version, MarkerLifeCount, 4, timeoutMs), Walk(udp, host, port, community, version, MarkerCounterUnit, 4, timeoutMs));
             var err = Walk(udp, host, port, community, version, ErrorState, 4, timeoutMs).FirstOrDefault();
             if (err != null && err.Value is byte[]) r.Reasons.AddRange(ErrorBits((byte[])err.Value));
             return r;

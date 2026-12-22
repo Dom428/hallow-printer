@@ -340,7 +340,7 @@ namespace HallowPrinter
                         rr.Children.Add(Wrap(reason, "Text")); st.Children.Add(rr);
                     }
                     if (rep.Supplies.Count == 0) { var n = WrapMuted("The printer didn't list its cartridges."); n.Margin = new Thickness(26, 0, 0, 0); st.Children.Add(n); }
-                    foreach (var s in rep.Supplies) { st.Children.Add(SupplyRow(s)); var fr = InkForecastRow(p.Name, rep, s); if (fr != null) st.Children.Add(fr); var fm = InkMarkRow(p.Name, s); if (fm != null) st.Children.Add(fm); }   // 1.1: the forecast; 1.4: printed faint
+                    foreach (var s in rep.Supplies) { st.Children.Add(SupplyRow(s)); var fr = InkForecastRow(p.Name, rep, s); if (fr != null) st.Children.Add(fr); var fp = CartridgePagesRow(p.Name, rep, s); if (fp != null) st.Children.Add(fp); var fm = InkMarkRow(p.Name, s); if (fm != null) st.Children.Add(fm); }   // 1.1: the forecast; 1.5: pages on it; 1.4: printed faint
                     if (rep.MediaReady.Count > 0) { var m = WrapMuted("Paper loaded: " + string.Join(", ", rep.MediaReady.Select(Media))); m.Margin = new Thickness(26, 8, 0, 0); st.Children.Add(m); }
                 }
                 var page = C.WebPage(p.Name); var caps = C.CleanFor(p.Name);
@@ -370,6 +370,7 @@ namespace HallowPrinter
                     if (page != null) a.Children.Add(Quiet("Open the printer's own page", "Cartridge details, cleaning and alignment are there", () => C.OpenUrl(C.WebPage(nm))));
                     st.Children.Add(a);
                 }
+                var pg = PagesSection(p.Name, rep); if (pg != null) st.Children.Add(pg);   // 1.5: pages printed over time
                 sp.Children.Add(Card(st)); cards++;
             }
             if (cards == 0) sp.Children.Add(Notice("circle-info", Accent.Brush, Wrap(r.Looked ? "No printers to ask yet." : "Looking at the printers...", "Text")));

@@ -65,6 +65,7 @@ namespace HallowPrinter
         public readonly List<string> MediaReady = new List<string>();
         public readonly List<Supply> Supplies = new List<Supply>();
         public DateTime When;
+        public long PagesTotal = -1, PagesMono = -1, PagesColor = -1;   // 1.5: the printer's page counters (-1 = it didn't say)
         public bool Ok { get { return Error == null; } }
         public bool Has(string reason) { return Reasons.Any(r => Base(r) == reason); }
         public bool PaperOut { get { return Has("media-empty") || Has("media-needed") || Has("input-tray-empty"); } }

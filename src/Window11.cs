@@ -244,7 +244,7 @@ namespace HallowPrinter
         {
             var S = C.S; var hl = new StackPanel(); hl.Children.Add(Ui.Label("History"));
             hl.Children.Add(WrapMuted("Kept in Hallow Printer's own folder on this PC - never sent anywhere. Other Hallow apps only see counts."));
-            hl.Children.Add(Ui.Switch("Keep an ink history (how fast each cartridge goes, and when it runs out)", S.KeepInkHistory, on => { S.KeepInkHistory = on; S.Save(); }));
+            hl.Children.Add(Ui.Switch("Keep an ink history (how fast each cartridge goes, when it runs out, pages printed and pages per cartridge)", S.KeepInkHistory, on => { S.KeepInkHistory = on; S.Save(); }));
             hl.Children.Add(Ui.Switch("Keep a print history (what printed, when and how many pages)", S.KeepPrintHistory, on => { S.KeepPrintHistory = on; S.Save(); Rebuild(); }));
             var row = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             row.Children.Add(Quiet("Forget the ink history...", "Asks first", C.ClearInkHistory));

@@ -34,6 +34,9 @@ namespace HallowPrinter
                     Make(false, out c, out w); w.Go("printers"); Save(w, dir, "printers-clean-" + tag, wide, h); Done(w);
                     // ink and paper
                     Make(true, out c, out w); w.Go("ink"); Save(w, dir, "ink-" + tag, wide, h); Save(w, dir, "ink-full-" + tag, wide, 0); Done(w);
+                    // 1.5: the pages chart over 90 days by week, and a year by day
+                    Make(true, out c, out w); w.PageDays = 90; w.PageWeekly = true; w.Go("ink"); Save(w, dir, "ink-pages-90-week-full-" + tag, wide, 0);
+                    w.PageDays = 365; w.PageWeekly = false; w.Rebuild(); Save(w, dir, "ink-pages-year-full-" + tag, wide, 0); Done(w);
                     // the queue, and its cancel dialog
                     Make(true, out c, out w); w.Go("queue"); Save(w, dir, "queue-" + tag, wide, h); Save(w, dir, "queue-full-" + tag, wide, 0);
                     asked = null; c.CancelJob(c.R.Jobs.First());
@@ -88,6 +91,8 @@ namespace HallowPrinter
         {
             c = Demo.Make(dup);
             Demo.SeedInk(c.InkHist, Demo.Today); Demo.SeedHistory(c.PrintHist, Demo.Today);   // 1.1: a month of ink levels, a few printed jobs
+            Demo.SeedPages(c.PageHist, Demo.Today);   // 1.5: four months of page counts
+            c.S.Cleanings.Add(new CleanMark { Printer = Demo.HpCopy, At = Demo.Today.AddDays(-9).ToString("s") }); c.S.Cleanings.Add(new CleanMark { Printer = Demo.HpCopy, At = Demo.Today.AddDays(-9).AddMinutes(25).ToString("s"), Deep = true });
             c.Apply(c.Read());
             c.LastCheck = Demo.Today;
             w = new MainWindow(c); c.Win = w;

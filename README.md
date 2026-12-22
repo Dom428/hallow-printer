@@ -7,6 +7,12 @@ from your own PC over your own home network.
 It's part of the Hallow family: a window with a tray icon, light and dark looks with the Hallow accent, the family pipe,
 `status.json` (counts and states only), crash reports that stay on this PC, and its own updates from GitHub that ask first.
 
+## What's new in 1.5
+
+- **Pages printed** on each printer's Ink and paper card: a bar per day or per week over the last 30 days, 90 days or a year, from the printer's own page counter - IPP `printer-impressions-completed` (or `printer-media-sheets-completed`, and the `monochrome` / `full-color` split of `printer-impressions-completed-col`), SNMP `prtMarkerLifeCount`, or for HP printers that report neither their own usage page (`/DevMgmt/ProductUsageDyn.xml`, one read-only GET). Each look keeps the counter in `page-history.json` (this PC only; a reading when it changed or every 6 hours, at most 2000 / 400 days per printer). New cartridges (the ink level jumping up) and the cleanings Hallow Printer ran are marked on the same time line. A counter that goes down or jumps impossibly far starts again from there (it never counts as pages, and the chart marks it); pages between readings days apart (the PC was off) are spread evenly over those days and drawn lighter.
+- **Pages per cartridge** under each cartridge: pages printed since it went in (black: every page; colour: the colour pages when the printer counts them separately, else every page) and **about N pages left at this rate (estimate)** - pages per point of ink so far x the points left, with how many weeks that is at your recent pace. "Not enough history yet" until there are 3 readings over 3 days on that cartridge and its level has dropped 5 points. Before a cartridge change has been seen it says "at least N pages (counted since ...)".
+- `status.json` adds `pagesLast30` (a count over all printers). Forget the ink history (Settings) forgets the page counts too; the ink history switch covers both.
+
 ## What's new in 1.4
 
 - **"How did the page come out?"** on the Ink and paper card for 2 hours after a print quality report or a cleaning finishes: Black faint or missing / Colour faint or missing / Looks fine. The answer marks those cartridges (settings.json: the printer's ink-history key, the cartridge's name, when - this PC only; status.json only gets `suppliesSuspect`, a count). A marked cartridge shows "Printed faint or nothing ... probably empty or dried out, whatever its level says" with **It's fixed**; a new cartridge clears it by itself (ink history sees the level jump after the mark). Black is told apart by whole words in the name ("black ink", "Black Cartridge" - not the "tri" inside "cartridge") or a single #000000 colour.
@@ -159,9 +165,9 @@ HallowPrinter.exe --snap <folder>    PNGs of every screen in dark and light from
 - `%APPDATA%\HallowPrinter\status.json`: `printers`, `offline`, `problems`, `defaultSet`, `duplicates`, `suppliesLow`,
   `suppliesEmpty`, `paperOut`, `jobs`, `stuckJobs`, `networkDevices`, `scanners`, `scanPages`, `checking`, `lastCheck`, `alerts`,
   `busy`, `gameRunning`, `trayMode`, `look`, `lastCrash`; 1.1 adds `startWithWindows`, `buySoon`, `wsdDevices`, `printHistory`,
-  `pagesThisWeek` (counts only - never a document or cartridge name).
+  `pagesThisWeek` (counts only - never a document or cartridge name); 1.4 adds `suppliesSuspect`; 1.5 adds `pagesLast30`.
 - Start with Windows: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `HallowPrinter` = `"<exe>" --tray`.
-- Kept on this PC: `%APPDATA%\HallowPrinter\ink-history.json` and `print-history.json`.
+- Kept on this PC: `%APPDATA%\HallowPrinter\ink-history.json`, `print-history.json` and (1.5) `page-history.json`.
 - Look: `%APPDATA%\Hallow\theme.json` (light / dark / system and the Hallow accent), or Settings > Window and look. The app's own
   accent is cyan.
 

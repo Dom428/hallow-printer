@@ -18,6 +18,8 @@ namespace HallowPrinter
         public int? Int { get { return Values.Count > 0 && Values[0] is int ? (int?)(int)Values[0] : null; } }
         public List<string> Texts { get { return Values.OfType<string>().ToList(); } }
         public List<int> Ints { get { return Values.OfType<int>().ToList(); } }
+        // 1.5: the first-level members of a collection value ("monochrome" -> 812), e.g. printer-impressions-completed-col
+        public readonly Dictionary<string, object> Members = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
     }
     public class IppGroup { public byte Tag; public readonly List<IppAttr> Attrs = new List<IppAttr>(); }
     public class IppMessage
@@ -43,7 +45,9 @@ namespace HallowPrinter
         public static readonly string[] Wanted = {
             "printer-name", "printer-make-and-model", "printer-info", "printer-location", "printer-state", "printer-state-reasons",
             "printer-state-message", "printer-more-info", "printer-uuid", "printer-is-accepting-jobs", "marker-names", "marker-levels",
-            "marker-colors", "marker-types", "marker-low-levels", "marker-high-levels", "media-ready", "printer-uri-supported" };
+            "marker-colors", "marker-types", "marker-low-levels", "marker-high-levels", "media-ready", "printer-uri-supported",
+            // 1.5: the page counters (PWG 5100.22 / CUPS) for the pages-printed chart and pages per cartridge - printers without them leave them out
+            "printer-impressions-completed", "printer-impressions-completed-col", "printer-media-sheets-completed" };
 
         // ---------------------------------------------------------------- encoding
         public static byte[] Encode(IppMessage m)
@@ -97,7 +101,7 @@ namespace HallowPrinter
             if (b == null || b.Length < 9) throw new FormatException("too short for IPP");
             var m = new IppMessage { Version = R16(b, 0), Code = R16(b, 2), RequestId = (int)R32(b, 4) };
             if ((m.Version >> 8) < 1 || (m.Version >> 8) > 2) throw new FormatException("not IPP");
-            int p = 8; IppGroup g = null; IppAttr last = null; int depth = 0;
+            int p = 8; IppGroup g = null; IppAttr last = null; int depth = 0; string member = null;
             while (true)
             {
                 if (p >= b.Length) throw new FormatException("no end-of-attributes");
@@ -109,8 +113,11 @@ namespace HallowPrinter
                 int nl = Need(b, p, 2); p += 2; Need(b, p, nl); var name = Encoding.UTF8.GetString(b, p, nl); p += nl;
                 int vl = Need(b, p, 2); p += 2; Need(b, p, vl); var raw = new byte[vl]; Buffer.BlockCopy(b, p, raw, 0, vl); p += vl;
                 if (depth > 0)
-                {   // inside a collection (media-col-ready ...): the members are skipped, the collection counts as one value
-                    if (tag == BegCollection) depth++; else if (tag == EndCollection) depth--;
+                {   // inside a collection (media-col-ready ...): the collection counts as one value; 1.5: its first-level members are kept
+                    if (tag == BegCollection) { depth++; member = null; }
+                    else if (tag == EndCollection) { depth--; member = null; }
+                    else if (depth == 1 && tag == MemberAttrName) member = Encoding.UTF8.GetString(raw);
+                    else if (depth == 1 && member != null && last != null) { if (!last.Members.ContainsKey(member)) last.Members[member] = Value(tag, raw); member = null; }
                     continue;
                 }
                 var val = Value(tag, raw);
@@ -178,7 +185,24 @@ namespace HallowPrinter
                     r.Supplies.Add(sup);
                 }
             }
+            Counters(m, r);   // 1.5
             return r;
+        }
+        // 1.5: the page counters - every page (impressions, else sheets), and black-and-white / colour when the printer splits them
+        public static void Counters(IppMessage m, DeviceReport r)
+        {
+            Func<string, long> n = name => { var a = m.Find(name); return a != null && a.Tag == Integer && a.Int.HasValue && a.Int.Value >= 0 ? a.Int.Value : -1; };
+            r.PagesTotal = n("printer-impressions-completed");
+            if (r.PagesTotal < 0) r.PagesTotal = n("printer-media-sheets-completed");
+            var col = m.Find("printer-impressions-completed-col");
+            if (col != null && col.Members.Count > 0)
+            {
+                Func<string, long> mem = k => { object v; return col.Members.TryGetValue(k, out v) && v is int && (int)v >= 0 ? (int)v : -1; };
+                long mono = mem("monochrome"), full = mem("full-color"), hi = mem("highlight-color");
+                if (mono >= 0) r.PagesMono = mono;
+                if (full >= 0 || hi >= 0) r.PagesColor = Math.Max(0, full) + Math.Max(0, hi);
+                if (r.PagesTotal < 0 && (mono >= 0 || r.PagesColor >= 0)) r.PagesTotal = Math.Max(0, mono) + Math.Max(0, r.PagesColor);
+            }
         }
         // "ipp://host:631/ipp/print" -> "http://host:631/ipp/print" (ipps -> https)
         public static string HttpUrl(string ippUri)

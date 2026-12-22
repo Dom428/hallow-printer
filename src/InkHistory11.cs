@@ -207,8 +207,9 @@ namespace HallowPrinter
         }
         public void ClearInkHistory()
         {
-            if (!Ask.Confirm(Win, "Forget the ink history?", "The levels Hallow Printer kept for every cartridge are removed from this PC, so the \"runs out around\" dates start again from the next look. Your printers aren't changed.", "Forget it", "Keep it", AskTone.Danger)) return;
+            if (!Ask.Confirm(Win, "Forget the ink history?", "The levels and page counts Hallow Printer kept for every printer are removed from this PC, so the \"runs out around\" dates, the pages chart and pages per cartridge start again from the next look. Your printers aren't changed.", "Forget it", "Keep it", AskTone.Danger)) return;
             InkHist = new InkHistoryFile(); if (!SnapMode) InkHistory.Save(InkHist);
+            PageHist = new PageHistoryFile(); if (!SnapMode) PageHistory.Save(PageHist);   // 1.5: the page counters go with it
             Say("The ink history is cleared.");
         }
     }
