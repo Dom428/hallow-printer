@@ -70,7 +70,7 @@ namespace HallowPrinter
         }
         static ToggleButton Pick(string label, string tip, bool on, Action click)
         {
-            var b = new ToggleButton { Content = label, Style = Ui.St("Pill"), ToolTip = tip, IsChecked = on, Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(10, 3, 10, 4), FontSize = 11.5 };
+            var b = new SwitchToggle { Content = label, Style = Ui.St("Pill"), ToolTip = tip, IsChecked = on, Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(10, 3, 10, 4), FontSize = 11.5 };
             b.Click += (s, e) => click(); AName(b, label);
             return b;
         }

@@ -63,6 +63,14 @@ namespace HallowPrinter
                     asked = null; c.ClearPages();
                     if (asked != null) { Ask.SnapOver(w, asked); Save(w, dir, "dialog-start-over-" + tag, wide, h); }
                     Done(w);
+                    // 1.6: the searchable PDF switch and a page just removed, the editor with a page straightened, no OCR language, quitting with unsaved pages
+                    Make(true, out c, out w); c.S.ScanSearchable = true; w.Go("scan"); c.StartScan(); c.StartScan(); c.StartScan(); c.SetStraighten(1, true); c.RemovePage(2); w.Go("scan");
+                    Save(w, dir, "scan-searchable-" + tag, wide, h); Save(w, dir, "scan-searchable-full-" + tag, wide, 0);
+                    c.OpenEditor(1); w.Go("scan"); Save(w, dir, "scan-straighten-full-" + tag, wide, 0); c.OpenEditor(-1);
+                    c.Scan.OcrLanguage = null; w.Go("scan"); Save(w, dir, "scan-no-ocr-full-" + tag, wide, 0);
+                    asked = null; c.QuitAsking();
+                    if (asked != null) { Ask.SnapOver(w, asked); Save(w, dir, "dialog-quit-scan-" + tag, wide, h); }
+                    Done(w);
                     // 1.1: Tidy up printers (every duplicate, one dialog)
                     Make(true, out c, out w); w.Go("printers");
                     asked = null; c.TidyUp();

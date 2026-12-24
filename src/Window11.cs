@@ -138,26 +138,27 @@ namespace HallowPrinter
         UIElement ScanCard(int i)
         {
             var sc = C.Scan; var pg = sc.Pages[i]; var idx = i;
-            var card = new StackPanel { Margin = new Thickness(0, 0, 12, 14), Width = 172 };
+            var card = new StackPanel { Margin = new Thickness(0, 0, 12, 14), Width = 206 };
             var g = new Grid { Height = 212 };
             var img = new Image { Source = pg.Thumb, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
             g.Children.Add(img);
-            var thumbBtn = new Button { Content = g, Style = Ui.St("Ghost"), Padding = new Thickness(6), Cursor = Cursors.Hand, ToolTip = "Crop this page" };
+            var thumbBtn = new Button { Content = g, Style = Ui.St("Ghost"), Padding = new Thickness(6), Cursor = Cursors.Hand, ToolTip = "Crop or straighten this page", IsEnabled = !sc.Saving };
             thumbBtn.Click += (s, e) => C.OpenEditor(idx); AName(thumbBtn, "Page " + (i + 1) + " - open to crop");
             var bd = new Border { Child = thumbBtn, Background = Ui.Res("PanelHi"), CornerRadius = new CornerRadius(6) };
             card.Children.Add(bd);
             var cap = new DockPanel { Margin = new Thickness(2, 6, 0, 0) };
             var ct = new StackPanel(); ct.Children.Add(T("Page " + (i + 1), 12, "Text", FontWeights.SemiBold));
-            var bits = new List<string> { pg.Dpi + " dpi" }; if (pg.Note != null) bits.Add(pg.Note); if (pg.Turn != 0) bits.Add("turned " + pg.Turn + "°"); if (pg.Crop.HasValue) bits.Add("cropped");
+            var bits = new List<string> { pg.Dpi + " dpi" }; var how = ScanEdit.Words(pg); if (how != null) bits.Add(how);
             var cm = WrapMuted(string.Join("  ·  ", bits)); cm.Margin = new Thickness(0, 1, 0, 0); ct.Children.Add(cm);
             cap.Children.Add(ct); card.Children.Add(cap);
             var tools = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             // icon buttons: the label picks the icon (Icons.cs) and is the name a screen reader says
-            Func<string, string, Action, bool, Button> tb = (label, tip, a, on) => { var b = Ui.IconBtn(label, tip, a); b.IsEnabled = on && !sc.Scanning; AName(b, label + " (page " + (idx + 1) + ")"); b.Margin = new Thickness(0, 0, 2, 0); return b; };
+            Func<string, string, Action, bool, Button> tb = (label, tip, a, on) => { var b = Ui.IconBtn(label, tip, a); b.IsEnabled = on && !C.ScanBusy; AName(b, label + " (page " + (idx + 1) + ")"); b.Margin = new Thickness(0, 0, 2, 0); return b; };
             tools.Children.Add(tb("Move earlier", "Move this page one place earlier", () => C.MovePage(idx, -1), i > 0));
             tools.Children.Add(tb("Move later", "Move this page one place later", () => C.MovePage(idx, 1), i < sc.Pages.Count - 1));
             tools.Children.Add(tb("Turn right", "Turn a quarter to the right", () => C.TurnPage(idx, 1), true));
             tools.Children.Add(tb("Crop", "Crop this page", () => C.OpenEditor(idx), true));
+            tools.Children.Add(tb("Scan again", "Scan this page again from the glass - the new scan takes its place", () => { var err = C.StartScan(idx); if (err != null && err != "busy") C.Say(err); }, !C.Busy && sc.Current != null));   // 1.6
             tools.Children.Add(tb("x", "Remove this page", () => C.RemovePage(idx), true));
             card.Children.Add(tools);
             return card;
@@ -172,17 +173,19 @@ namespace HallowPrinter
             var hs = new StackPanel(); hs.Children.Add(T("Page " + (i + 1) + " of " + sc.Pages.Count, 14, "Text", FontWeights.SemiBold));
             hs.Children.Add(WrapMuted("Drag the corners to crop, or the box to move it. Keyboard: Tab to a corner or the box, then the arrow keys (Shift for bigger steps)."));
             head.Children.Add(hs); st.Children.Add(head);
-            System.Windows.Media.Imaging.BitmapSource big; try { big = ScanEdit.TurnedThumb(pg, 900); } catch { big = null; }
+            System.Windows.Media.Imaging.BitmapSource big; try { big = ScanEdit.Preview(pg, 1100, false); } catch { big = null; }
             if (big != null)
             {
                 var cv = new CropView(big, pg.Crop, 520, 600) { Margin = new Thickness(0, 4, 0, 10) };
                 cv.Changed += b => C.SetCrop(idx, b);
                 st.Children.Add(new Border { Child = cv, Background = Ui.Res("PanelHi"), CornerRadius = new CornerRadius(6), Padding = new Thickness(14) });
             }
+            // 1.6: straighten - the picture above shows it straight away
+            var str = Ui.Switch("Straighten" + (pg.Skew != 0 ? " (" + Math.Abs(pg.Skew).ToString("0.#", CultureInfo.InvariantCulture) + "°)" : ""), pg.Skew != 0, on => C.SetStraighten(idx, on)); AName(str, "Straighten this page"); str.Margin = new Thickness(0, 10, 0, 0); st.Children.Add(str);
             var acts = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
             var tl = Quiet("Turn left", "A quarter turn to the left", () => C.TurnPage(idx, -1)); acts.Children.Add(tl);
             acts.Children.Add(Quiet("Turn right", "A quarter turn to the right", () => C.TurnPage(idx, 1)));
-            acts.Children.Add(Quiet("Crop to the page", "The box around what's on the page", () => C.AutoCrop(idx)));
+            acts.Children.Add(Quiet("Crop to the page", "The box around the paper, or around what's on it when the scanner's lid is as white as the paper", () => C.AutoCrop(idx)));
             acts.Children.Add(Quiet("No crop", "Keep the whole scan", () => { C.SetCrop(idx, null); Rebuild(); }));
             if (i > 0) acts.Children.Add(Quiet("Previous page", null, () => C.OpenEditor(idx - 1)));
             if (i < sc.Pages.Count - 1) acts.Children.Add(Quiet("Next page", null, () => C.OpenEditor(idx + 1)));

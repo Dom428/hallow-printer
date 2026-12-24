@@ -22,7 +22,7 @@ namespace HallowPrinter
             m.Items.Add("Print a file...", null, (s, e) => c.Open("print"));   // 1.1
             m.Items.Add(new WF.ToolStripSeparator());
             m.Items.Add("Check now", null, (s, e) => c.Refresh(true));
-            m.Items.Add("Quit", null, (s, e) => { if (c.Busy) { Notify("Hallow Printer is busy (" + c.BusyWhat + ") - quit when it's done."); return; } c.Quit(); });
+            m.Items.Add("Quit", null, (s, e) => { if (c.Busy) { Notify("Hallow Printer is busy (" + c.BusyWhat + ") - quit when it's done."); return; } c.QuitAsking(); });
             icon.ContextMenuStrip = m;
             icon.MouseClick += (s, e) => { if (e.Button == WF.MouseButtons.Left) c.Open("printers"); };
             icon.BalloonTipClicked += (s, e) => c.Open(c.LastNoticePage ?? "printers");

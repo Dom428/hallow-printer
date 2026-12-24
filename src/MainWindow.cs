@@ -34,7 +34,7 @@ namespace HallowPrinter
                 e.Cancel = true;
                 if (C.S.CloseToTray) { Hide(); return; }
                 if (C.Busy) { Ask.Tell(this, "Hallow Printer is busy", "Hallow Printer is " + C.BusyWhat + " right now. Close it when that's done."); return; }
-                Dispatcher.BeginInvoke(new Action(C.Quit));   // 1.3: after Closing is over - Quit closes this window itself, which WPF refuses while it is closing (the crash on quit)
+                Dispatcher.BeginInvoke(new Action(C.QuitAsking));   // 1.3: after Closing is over - Quit closes this window itself, which WPF refuses while it is closing (the crash on quit)
             };
             KeyDown += (s, e) => { if (e.Key == Key.F5) C.Refresh(true); };
             HookDrop();   // 1.1: drop a PDF or pictures to print them
@@ -168,7 +168,7 @@ namespace HallowPrinter
             tabs.Children.Add(NavItem("print", "Print", C.Print.Backs != null ? "backs" : null));
             if (C.Fix != null) tabs.Children.Add(NavItem("fix", "Fix", null));
             Grid.SetColumn(tabs, 1); g.Children.Add(tabs);
-            var gear = new ToggleButton { Content = "Settings", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "Settings", IsChecked = Page == "settings", Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+            var gear = new SwitchToggle { Content = "Settings", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "Settings", IsChecked = Page == "settings", Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
             gear.Click += (s, e) => Go("settings"); AName(gear, "Settings");
             Grid.SetColumn(gear, 2); g.Children.Add(gear);
             return new Border { Background = Ui.Res("Bg"), Child = g };
@@ -178,7 +178,7 @@ namespace HallowPrinter
             bool on = Page == page;
             var tb = new TextBlock(); tb.Inlines.Add(new System.Windows.Documents.Run(label));
             if (count != null) tb.Inlines.Add(new System.Windows.Documents.Run("  " + count) { FontWeight = FontWeights.Normal, Foreground = Ui.Res("Muted") });
-            var b = new ToggleButton { Content = tb, Style = Ui.St("Tab"), IsChecked = on };
+            var b = new SwitchToggle { Content = tb, Style = Ui.St("Tab"), IsChecked = on };
             b.Click += (s, e) => Go(page); AName(b, label);
             return b;
         }
@@ -572,7 +572,12 @@ namespace HallowPrinter
             set.Children.Add(Combo("Colour", new[] { new[] { "color", "Colour" }, new[] { "gray", "Greyscale" } }, S.ScanColor ? "color" : "gray", v => { S.ScanColor = v == "color"; S.Save(); }));
             if (caps != null && caps.Feeder && sc.Current != null && !sc.Current.Wia)   // 1.1: the document feeder
                 set.Children.Add(Combo("From", new[] { new[] { "glass", "Glass" }, new[] { "feeder", "Document feeder" } }, S.ScanSource, v => { S.ScanSource = v; S.Save(); Rebuild(); }));
-            set.Children.Add(Combo("Save as", new[] { new[] { "pdf", "PDF (all pages in one file)" }, new[] { "jpg", "JPG (one file per page)" }, new[] { "png", "PNG (one file per page)" } }, S.ScanFormat, v => { S.ScanFormat = v; S.Save(); }));
+            set.Children.Add(Combo("Save as", new[] { new[] { "pdf", "PDF (all pages in one file)" }, new[] { "jpg", "JPG (one file per page)" }, new[] { "png", "PNG (one file per page)" } }, S.ScanFormat, v => { S.ScanFormat = v; S.Save(); Rebuild(); }));
+            if (S.ScanFormat == "pdf")   // 1.6
+            {
+                set.Children.Add(Ui.Switch("Searchable PDF", S.ScanSearchable, on => { S.ScanSearchable = on; S.Save(); Rebuild(); }));
+                if (S.ScanSearchable) { var ot = WrapMuted(!sc.OcrAsked ? "Reads the text on this PC with Windows' own OCR." : sc.OcrLanguage != null ? "Windows reads the text on this PC (" + sc.OcrLanguage + "), so you can search the PDF and copy from it." : PageReader.NoLanguage); ot.Margin = new Thickness(0, 0, 0, 6); set.Children.Add(ot); }
+            }
             set.Children.Add(Ui.Switch("Straighten the page", S.ScanStraighten, on => { S.ScanStraighten = on; S.Save(); }));
             set.Children.Add(Ui.Switch("Crop to the page", S.ScanCrop, on => { S.ScanCrop = on; S.Save(); }));
             var fl = Ui.Label("Saved in"); fl.Margin = new Thickness(0, 14, 0, 4); set.Children.Add(fl);
@@ -589,8 +594,8 @@ namespace HallowPrinter
             go.Children.Add(scanB);
             if (has)
             {
-                var save = Primary(sc.Pages.Count == 1 ? "Save" : "Save " + sc.Pages.Count + " pages", null, () => C.SaveScan()); save.Margin = new Thickness(0, 0, 8, 6); save.IsEnabled = !C.Busy; go.Children.Add(save);
-                go.Children.Add(Quiet("Start over", null, C.ClearPages));
+                var save = Primary(sc.Saving ? "Saving..." : sc.Pages.Count == 1 ? "Save" : "Save " + sc.Pages.Count + " pages", null, () => C.SaveScan()); save.Margin = new Thickness(0, 0, 8, 6); save.IsEnabled = !C.Busy; go.Children.Add(save);
+                var over = Quiet("Start over", null, C.ClearPages); over.IsEnabled = !C.ScanBusy; go.Children.Add(over);
             }
             set.Children.Add(go);
             var left = Card(set); left.Width = 300; left.VerticalAlignment = VerticalAlignment.Top; left.Margin = new Thickness(0, 0, 14, 0);
@@ -599,6 +604,7 @@ namespace HallowPrinter
             var pv = new StackPanel();
             pv.Children.Add(Ui.Label(sc.Pages.Count == 0 ? "Preview" : Fmt.Count(sc.Pages.Count, "page") + " - not saved yet"));
             if (sc.Message != null && !(C.EditPage >= 0 && C.EditPage < sc.Pages.Count)) { var m = Wrap(sc.Message, "Text"); m.Margin = new Thickness(0, 0, 0, 10); pv.Children.Add(m); }
+            if (sc.Undo != null && !C.ScanBusy && C.EditPage < 0) { var pb = Quiet("Put it back", sc.Undo.Instead != null ? "The scan this page had before" : "The page you removed", C.PutBack); pb.HorizontalAlignment = HorizontalAlignment.Left; pb.Margin = new Thickness(0, 0, 0, 10); pv.Children.Add(pb); }   // 1.6
             if (sc.Saved != null && sc.Saved.Count > 0) { var file = sc.Saved[0]; pv.Children.Add(Quiet("Show in folder", null, () => C.ShowFile(file))); }
             if (sc.Pages.Count == 0)
             {
@@ -613,7 +619,7 @@ namespace HallowPrinter
                 var wp = new WrapPanel();
                 for (int i = 0; i < sc.Pages.Count; i++) wp.Children.Add(ScanCard(i));   // 1.1: earlier / later, turn, crop
                 pv.Children.Add(wp);
-                if (sc.Pages.Count > 0) { var hint = WrapMuted("The pages save in this order. Click a page to crop it; turning and cropping happen when you save - the scan itself stays as it came until then."); hint.FontSize = 11; pv.Children.Add(hint); }
+                if (sc.Pages.Count > 0) { var hint = WrapMuted("The pages save in this order. Click a page to crop or straighten it; that happens when you save - the scan itself stays as it came until then."); hint.FontSize = 11; pv.Children.Add(hint); }
             }
             var right = Card(pv); right.VerticalAlignment = VerticalAlignment.Top;
             dock.Children.Add(right);

@@ -61,6 +61,14 @@ namespace HallowPrinter
         public List<Scanner> List() { return Found.ToList(); }
         public byte[] Scan(string id, int dpi, bool color, out string error) { error = Page == null ? "No page." : null; return Page; }
     }
+    // 1.6: the stand-in for Windows' OCR: Answer decides what each page says (default: no text)
+    public class FakeOcr : IOcr
+    {
+        public string Lang = "English (United States)"; public int Max = 10000, Reads; public Func<int, byte[], int, int, OcrPage> Answer;
+        public string Language { get { return Lang; } }
+        public int MaxSide { get { return Max; } }
+        public OcrPage Read(byte[] gray, int w, int h) { Reads++; return Answer == null ? new OcrPage { W = w, H = h } : Answer(Reads, gray, w, h); }
+    }
     public class FakeMdns : IMdns
     {
         public List<DnsRecord> Records = new List<DnsRecord>(); public int Asked;
@@ -199,7 +207,8 @@ namespace HallowPrinter
         {
             var sys = Printers(withDuplicate);
             var w = new World { Sys = sys, Net = new DemoNet(), Udp = new NoUdp(), Mdns = new FakeMdns { Records = Network() }, Wia = new FakeWia(), Elevator = new FakeElevator(sys), Games = new FakeGames(),
-                RunKey = new FileRunKey(null), Wsd = new FakeWsd { Answers = WsdAnswers() }, Printer = new FakePrintOut() };   // 1.1
+                RunKey = new FileRunKey(null), Wsd = new FakeWsd { Answers = WsdAnswers() }, Printer = new FakePrintOut(),   // 1.1
+                Ocr = new FakeOcr() };   // 1.6
             var s = PrinterSettings.Fix(new PrinterSettings());
             var c = new Controller(w, s, true) { Now = () => Today };
             return c;

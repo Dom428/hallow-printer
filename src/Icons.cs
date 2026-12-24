@@ -25,6 +25,7 @@ namespace HallowPrinter
             { "Resume printer", "play" }, { "Restart the Print Spooler", "power-off" }, { "Restart it", "power-off" }, { "Clear stuck jobs", "broom" }, { "Clear them", "broom" },
             { "Change folder...", "folder-open" }, { "Open folder", "folder-open" }, { "Show in folder", "folder-open" }, { "Tidy the name", "pen" }, { "Rename it", "pen" },
             { "Keep both", "xmark" }, { "Keep it", "xmark" }, { "Keep them", "xmark" }, { "Point it there", "network-wired" }, { "Turn it off", "check" },
+            { "Put it back", "rotate-left" }, { "Scan again", "arrows-rotate" }, { "Saving...", "spinner" }, { "Drop them and quit", "trash-can" }, { "Go back", "xmark" },   // 1.6
             // 1.1
             { "Move earlier", "chevron-left" }, { "Move later", "chevron-right" }, { "Turn right", "arrow-rotate-right" }, { "Turn left", "arrow-rotate-left" }, { "Crop", "crop-simple" },
             { "Crop to the page", "crop-simple" }, { "No crop", "xmark" }, { "Done", "check" }, { "Previous page", "chevron-left" }, { "Next page", "chevron-right" },

@@ -1,6 +1,6 @@
 # Hallow Printer - roadmap
 
-## 1.1 (this version)
+## 1.1
 - Start with Windows in the tray (HKCU Run `HallowPrinter` = `"<exe>" --tray`, like Hallow Updates 1.3; off by default), with the
   low-ink / buy-soon / offline tray notices
 - Ink history: levels kept per printer + supply (a sample when it changes or every 6 h, at most 400 / a year), a jump of 15+ points
@@ -82,3 +82,14 @@
 - Not verified yet (needs the real printers): which counter the DeskJet 4100 actually answers (IPP impressions or
   `ProductUsageDyn.xml`, and whether its PrinterSubunit has Monochrome / ColorImpressions), the Brother's SNMP counter unit,
   and how well "pages left" matches a real cartridge (levels in 10% steps make early estimates rough)
+
+## 1.6 - done
+- Scan documents: pages kept as files in `scan-pages` until saved or dropped (back after a crash, with order and edits), Scan again
+  for one page, Put it back, asks before quitting with unsaved pages; a feeder that stops midway or a failed save loses nothing
+- Searchable PDF: Windows.Media.Ocr on this PC, invisible text (Type0 / Identity-H, an empty embedded font, ToUnicode) in line with
+  the picture on turned, straightened, cropped and crooked pages; saved without text, and said so, when Windows can't read it
+- Straighten per page with a preview, also on pages scanned sideways; Crop to the page finds the paper on a dark or grey lid; one
+  page in memory at a time (600 dpi A4 colour)
+- Switches, tabs and option buttons work for screen readers and other accessibility tools
+- Not verified yet: all of this with a real scanner (the lid's real grey, a real feeder jam, 600 dpi pages from the DeskJet), OCR in
+  other languages than English, and searching / copying by hand in Adobe Reader and browsers

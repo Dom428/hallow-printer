@@ -26,14 +26,14 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("Hallow Printer")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("Your printers, ink, print queue and scanning - no vendor app, no account")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 
 namespace HallowPrinter
 {
     public static class Program
     {
-        public const string Version = "1.5";
+        public const string Version = "1.6";
         static readonly string[] Known = { "--cmd", "--snap", "--tray", "--admin" };
         [STAThread]
         public static int Main(string[] args)
@@ -74,7 +74,8 @@ namespace HallowPrinter
             // 1.1: Start with Windows (the user's Run key - a file in the test folder in test mode), WS-Discovery, printing
             IRunKey runKey = Paths.TestMode ? (IRunKey)new FileRunKey(Path.Combine(Paths.TestDir, "run-key.json")) : new RealRunKey();
             var c = new Controller(new World { Sys = new RealPrinterSystem(), Net = new RealNet(), Udp = new RealUdp(), Mdns = new RealMdns(), Wia = new RealWia(), Elevator = new RealElevator(), Games = new RealGames(),
-                RunKey = runKey, Wsd = new RealWsd(), Printer = new RealPrintOut() }, startS, false);
+                RunKey = runKey, Wsd = new RealWsd(), Printer = new RealPrintOut(), Ocr = new RealOcr() }, startS, false);
+            app.SessionEnding += (s, e) => c.SessionEnding = true;   // 1.6: signing out never waits for a question about unsaved scans
             c.Start(!tray);
             app.Run();
             GC.KeepAlive(mutex);
@@ -118,6 +119,7 @@ namespace HallowPrinter
     {
         public IPrinterSystem Sys; public INet Net; public IUdp Udp; public IMdns Mdns; public IWia Wia; public IElevator Elevator; public IGameCheck Games;
         public IRunKey RunKey; public IWsd Wsd; public IPrintOut Printer;   // 1.1
+        public IOcr Ocr;   // 1.6 (null = none)
     }
 
     // what one look found (made on a worker thread, then shown)
@@ -151,7 +153,9 @@ namespace HallowPrinter
     {
         public List<Scanner> Scanners = new List<Scanner>(); public int Selected; public bool Loaded, Loading;
         public readonly List<ScanPage> Pages = new List<ScanPage>();
-        public bool Scanning; public string Message; public List<string> Saved;
+        public bool Scanning, Saving; public string Message; public List<string> Saved;
+        public ScanUndo Undo;                                    // 1.6: "Put it back"
+        public bool OcrAsked; public string OcrLanguage;         // 1.6: what Windows can read (null = no OCR language installed)
         public Scanner Current { get { return Selected >= 0 && Selected < Scanners.Count ? Scanners[Selected] : null; } }
     }
 
@@ -178,6 +182,7 @@ namespace HallowPrinter
             // 1.1: the ink and print history (kept on this PC; --snap starts with none and never writes)
             InkHist = snap ? new InkHistoryFile() : InkHistory.Load(); PrintHist = snap ? new PrintHistoryFile() : PrintHistory.Load();
             PageHist = snap ? new PageHistoryFile() : PageHistory.Load();   // 1.5: page counters
+            if (!snap) Store = new PageStore(Path.Combine(Paths.Dir, "scan-pages"));   // 1.6: scanned pages wait here until they're saved
             Print.O.Paper = S.PrintPaper; Print.O.BackReversed = S.BackReversed;
         }
         public void Start(bool showWindow)
@@ -191,6 +196,7 @@ namespace HallowPrinter
             checkTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(S.CheckMinutes) }; checkTimer.Tick += (s, e) => Refresh(false); checkTimer.Start();
             ShowCrashNotice();
             StartJobWatch();   // 1.1: print history
+            RestorePages();   // 1.6: scanned pages that weren't saved last time
             Refresh(false);
             DateTime lastCheck;
             if (!Paths.TestMode && (!DateTime.TryParse(S.LastUpdateCheck, out lastCheck) || (DateTime.Now - lastCheck).TotalHours > 20)) CheckForUpdate(false);
@@ -494,7 +500,8 @@ namespace HallowPrinter
             Background(() =>
             {
                 var wia = new List<Scanner>(); try { wia = W.Wia.List(); } catch { }
-                OnUi(() => { Scan.Loading = false; Scan.Loaded = true; wiaFound = wia; MergeScanners(); Fire(); });
+                string lang = null; try { lang = W.Ocr == null ? null : W.Ocr.Language; } catch { }   // 1.6
+                OnUi(() => { Scan.Loading = false; Scan.Loaded = true; Scan.OcrAsked = true; Scan.OcrLanguage = lang; wiaFound = wia; MergeScanners(); Fire(); });
             }, "scanners");
         }
         List<Scanner> wiaFound = new List<Scanner>();
@@ -518,57 +525,7 @@ namespace HallowPrinter
         {
             Background(() => { var caps = Escl.Caps(W.Net, sc.EsclBase); OnUi(() => { sc.Caps = caps; if (caps.MakeAndModel != null) sc.Name = caps.MakeAndModel; Fire(); }); }, "scanner caps");
         }
-        public string StartScan()
-        {
-            var sc = Scan.Current; if (sc == null) return "No scanner found.";
-            if (Busy) return "busy";
-            Scan.Scanning = true; Scan.Message = null; Scan.Saved = null; BusyWhat = "scanning"; Fire();
-            int dpi = S.ScanDpi; bool color = S.ScanColor, straighten = S.ScanStraighten, crop = S.ScanCrop, feeder = FeederChosen;   // 1.1: the feeder
-            if (sc.Caps != null && sc.Caps.Resolutions.Count > 0 && !sc.Caps.Resolutions.Contains(dpi)) dpi = sc.Caps.Resolutions.OrderBy(x => Math.Abs(x - dpi)).First();
-            Background(() =>
-            {
-                string err = null; var got = new List<byte[]>();
-                if (sc.Wia) { var j = W.Wia.Scan(sc.WiaId, dpi, color, out err); if (j != null) got.Add(j); }
-                else
-                {
-                    var req = new ScanRequest { Dpi = dpi, Color = color };
-                    if (sc.Caps != null) { req.Width = sc.Caps.MaxWidth; req.Height = sc.Caps.MaxHeight; if (!sc.Caps.Color) req.Color = false; }
-                    if (feeder)
-                    {
-                        req.Source = "Feeder";
-                        if (sc.Caps.FeederWidth > 0) req.Width = sc.Caps.FeederWidth; if (sc.Caps.FeederHeight > 0) req.Height = sc.Caps.FeederHeight;
-                    }
-                    var adf = feeder ? Escl.FeederState(W.Net, sc.EsclBase) : null;
-                    if (adf != null && adf.IndexOf("Empty", StringComparison.OrdinalIgnoreCase) >= 0) err = Escl.FeederEmpty;   // asked first: nothing starts
-                    else got = Escl.Scan(W.Net, sc.EsclBase, req, null, out err);
-                }
-                var pages = new List<ScanPage>();
-                foreach (var g in got) { string note; var tidy = Imaging.Tidy(g, dpi, straighten, crop, out note); pages.Add(new ScanPage { Jpeg = tidy, Dpi = dpi, Note = note }); }
-                OnUi(() =>
-                {
-                    foreach (var p in pages) { try { p.Thumb = ScanEdit.TurnedThumb(p, 420); } catch { } Scan.Pages.Add(p); }
-                    Scan.Scanning = false; BusyWhat = null;
-                    if (feeder && pages.Count > 0) Scan.Message = (pages.Count == 1 ? "1 page" : pages.Count + " pages") + " came from the feeder" + (err != null ? " - then: " + err : ".") + " Put them in order, turn or crop them, then save.";
-                    else Scan.Message = err ?? (pages.Count == 0 ? "Nothing came back." : "Page " + Scan.Pages.Count + " scanned" + (pages[0].Note != null ? " (" + pages[0].Note + ")" : "") + ". Put the next page on the glass and scan again, or save.");
-                    Fire();
-                });
-            }, "scan");
-            return null;
-        }
-        public void RemovePage(int i) { if (i >= 0 && i < Scan.Pages.Count) { Scan.Pages.RemoveAt(i); Scan.Message = null; if (EditPage == i) EditPage = -1; else if (EditPage > i) EditPage--; Fire(); } }
-        public void ClearPages()
-        {
-            if (Scan.Pages.Count == 0) return;
-            if (Scan.Saved == null && !Ask.Confirm(Win, "Start over?", "The " + Fmt.Count(Scan.Pages.Count, "page") + " scanned so far " + (Scan.Pages.Count == 1 ? "isn't" : "aren't") + " saved yet and will be dropped.", "Start over", "Keep them", AskTone.Danger)) return;
-            Scan.Pages.Clear(); Scan.Message = null; Scan.Saved = null; EditPage = -1; Fire();
-        }
-        public string SaveScan()
-        {
-            string err; var files = Scanning.Save(Scan.Pages, S.ScansDir, S.ScanFormat, Now(), out err);
-            if (err != null) { Scan.Message = err; Fire(); return err; }
-            Scan.Saved = files; Scan.Message = "Saved " + (files.Count == 1 ? Path.GetFileName(files[0]) : Fmt.Count(files.Count, "file")) + " in " + S.ScansDir + ".";
-            Scan.Pages.Clear(); EditPage = -1; Fire(); return null;
-        }
+        // scanning, the pages and saving them: Scan16.cs
 
         // ================================================================ look
         public void ApplyLook(bool force)

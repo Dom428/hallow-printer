@@ -1,6 +1,6 @@
 // Hallow Printer - where things live and the settings.
 //   %APPDATA%\HallowPrinter      settings.json, status.json (counts and states only), crashes\, admin\ (the admin copy's answer, removed
-//                                right after it's read)
+//                                right after it's read), scan-pages\ (scanned pages until they're saved or dropped)
 //   Scans                        Pictures\Scans unless you pick another folder (Settings > Scanning)
 // Test mode: HALLOW_PRINTER_TESTDIR = a folder; everything goes there, the network is only 127.0.0.1, Windows' printers are never
 // listed or changed, nothing asks for admin.
@@ -57,6 +57,7 @@ namespace HallowPrinter
         public string PrintTo = "";                           // the printer chosen last on the Print page
         public bool BackReversed = true;                      // two-sided by hand: the backs last-first
         public bool UseWsd = true;                            // WS-Discovery as a second way to find printers
+        public bool ScanSearchable;                           // 1.6: put the text on the pages into the PDF (Windows' own OCR, on this PC)
         public List<CleanMark> Cleanings = new List<CleanMark>();   // 1.3: when each printer was cleaned (this PC only)
         public List<InkMark> InkMarks = new List<InkMark>();        // 1.4: cartridges you saw print faint (until a new one is noticed)
 

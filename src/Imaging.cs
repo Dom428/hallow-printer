@@ -1,7 +1,7 @@
 // Hallow Printer - small image work for scans, on plain pixel arrays (no libraries): straighten (find the skew of the text lines,
 // -6..6 degrees, and turn the page back), crop to the page's content (the scanner lid is white, so everything that isn't paper-
-// white near the edges goes), and JPEG / PNG out. Both are optional (Scan > Straighten / Crop to the page) and keep the original
-// when they aren't sure.
+// white near the edges goes), and JPEG / PNG out. Both are optional (Scan > Straighten / Crop to the page), change nothing when
+// they aren't sure, and since 1.6 never touch the scan itself (ScanRender16.cs).
 using System;
 using System.IO;
 using System.Windows;
@@ -13,23 +13,19 @@ namespace HallowPrinter
     public class Pix
     {
         public int W, H; public int[] P;   // 0x00RRGGBB per pixel
+        public bool Gray;                  // 1.6: it came from a greyscale picture (saved as one again)
         public Pix(int w, int h) { W = w; H = h; P = new int[w * h]; }
         public static int Lum(int c) { return (((c >> 16) & 0xFF) * 299 + ((c >> 8) & 0xFF) * 587 + (c & 0xFF) * 114) / 1000; }
     }
 
-    public static class Imaging
+    public static partial class Imaging
     {
         public static Pix Decode(byte[] img)
         {
             using (var ms = new MemoryStream(img))
             {
-                var d = BitmapDecoder.Create(ms, BitmapCreateOptions.IgnoreColorProfile | BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-                BitmapSource f = d.Frames[0];
-                if (f.Format != PixelFormats.Bgr32) f = new FormatConvertedBitmap(f, PixelFormats.Bgr32, null, 0);
-                var p = new Pix(f.PixelWidth, f.PixelHeight);
-                f.CopyPixels(p.P, p.W * 4, 0);
-                for (int i = 0; i < p.P.Length; i++) p.P[i] &= 0xFFFFFF;
-                return p;
+                // 1.6: no copy inside WPF as well (None) - a 600 dpi colour page is 139 MB as it is
+                return FromSource(BitmapDecoder.Create(ms, BitmapCreateOptions.IgnoreColorProfile | BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.None).Frames[0]);
             }
         }
         public static BitmapSource Source(Pix p, int dpi)
@@ -45,14 +41,6 @@ namespace HallowPrinter
         {
             var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(Source(p, dpi)));
             using (var ms = new MemoryStream()) { e.Save(ms); return ms.ToArray(); }
-        }
-        // a small copy for the preview (longest side <= max)
-        public static BitmapSource Thumb(byte[] jpeg, int max)
-        {
-            using (var ms = new MemoryStream(jpeg))
-            {
-                var bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.StreamSource = ms; bi.DecodePixelWidth = max; bi.EndInit(); bi.Freeze(); return bi;
-            }
         }
 
         // ---------------------------------------------------------------- crop to the content
@@ -86,8 +74,11 @@ namespace HallowPrinter
 
         // ---------------------------------------------------------------- straighten
         // the angle (degrees, counter-clockwise positive) that makes the text lines level: the one whose row profile is sharpest
-        public static double Skew(Pix p)
+        public static double Skew(Pix p) { double sharp; return Skew(p, out sharp); }
+        // 1.6: sharp = how clearly the lines stand out (1 = not at all) - tells a page lying on its side from one the right way up
+        public static double Skew(Pix p, out double sharp)
         {
+            sharp = 0;
             int step = Math.Max(1, p.W / 500);
             var xs = new System.Collections.Generic.List<int>(); var ys = new System.Collections.Generic.List<int>();
             for (int y = 0; y < p.H; y += step) for (int x = 0; x < p.W; x += step) if (Pix.Lum(p.P[y * p.W + x]) < 140) { xs.Add(x / step); ys.Add(y / step); }
@@ -104,6 +95,7 @@ namespace HallowPrinter
             double best = 0, bestScore = score(0);
             for (double d = -6; d <= 6.0001; d += 0.25) { var sc = score(d); if (sc > bestScore * 1.0005) { bestScore = sc; best = d; } }
             for (double d = best - 0.2; d <= best + 0.2001; d += 0.05) { var sc = score(d); if (sc > bestScore) { bestScore = sc; best = d; } }
+            sharp = bestScore * (p.H / step) / ((double)xs.Count * xs.Count);
             return Math.Abs(best) < 0.3 ? 0 : Math.Round(best, 2);
         }
         // turns the picture by -deg around its centre (same size; the corners that come in are white)
@@ -130,26 +122,6 @@ namespace HallowPrinter
                     o.P[y * p.W + x] = px;
                 }
             return o;
-        }
-
-        // straighten and / or crop one scanned page; returns the JPEG to keep (the original when nothing changed)
-        public static byte[] Tidy(byte[] jpeg, int dpi, bool straighten, bool crop, out string note)
-        {
-            note = null;
-            if (!straighten && !crop) return jpeg;
-            Pix p; try { p = Decode(jpeg); } catch { note = "the page couldn't be read for tidying - kept as scanned"; return jpeg; }
-            bool changed = false;
-            if (straighten)
-            {
-                var d = Skew(p);
-                if (d != 0) { p = Rotate(p, d); changed = true; note = "straightened " + Math.Abs(d).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "°"; }
-            }
-            if (crop)
-            {
-                var r = ContentBox(p);
-                if (r.HasValue) { p = Crop(p, r.Value); changed = true; note = (note == null ? "" : note + ", ") + "cropped"; }
-            }
-            return changed ? EncodeJpeg(p, dpi, 90) : jpeg;
         }
     }
 }

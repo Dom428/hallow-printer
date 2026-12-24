@@ -253,7 +253,7 @@ namespace HallowPrinter.Tests
                 Ok(ts.Any(x => x.Contains("colour pages since it went in on")) && ts.Any(x => x.StartsWith("At least ") && x.Contains("pages on it")), "1.5 ink page: the tri-colour since it went in (colour pages), the black since counting started");
                 Ok(ts.Any(x => x.Contains("left at this rate (estimate)")), "1.5 ink page: pages left, labelled as an estimate");
                 Ok(ts.Contains("new cartridge") && ts.Contains("cleaning") && ts.Contains("spread over days without readings"), "1.5 ink page: the chart's key (new cartridge, cleaning, the PC-off days)");
-                var tg = Toggles(w).Where(b => b.GetType() == typeof(ToggleButton)).ToList();
+                var tg = Toggles(w).Where(b => b.GetType() == typeof(SwitchToggle)).ToList();
                 Ok(tg.Count(b => (b.Content as string) == "30 days" && b.IsChecked == true) >= 1 && tg.Any(b => (b.Content as string) == "By day" && b.IsChecked == true), "1.5 ink page: 30 days by day to start with");
                 tg.First(b => (b.Content as string) == "By week").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 Ok(w.PageWeekly && Toggles(w).Any(b => (b.Content as string) == "By week" && b.IsChecked == true), "1.5 ink page: By week switches the bars");

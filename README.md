@@ -7,6 +7,13 @@ from your own PC over your own home network.
 It's part of the Hallow family: a window with a tray icon, light and dark looks with the Hallow accent, the family pipe,
 `status.json` (counts and states only), crash reports that stay on this PC, and its own updates from GitHub that ask first.
 
+## What's new in 1.6
+
+- **Scan documents**: scan page after page and put them in order. New for each page: **Scan again** (the old scan stays until the new one has arrived) and **Put it back** after removing or replacing one. Pages wait as files in Hallow Printer's own folder until you save: when a page, the feeder or saving fails, the others are kept; after a crash or a restart they're back; quitting with unsaved pages asks first. Saving, **Start over** or **Drop them and quit** deletes those files.
+- **Searchable PDF** (Scan > Save as PDF, off by default): Windows' own OCR reads the pages on this PC and invisible text goes behind the picture, so you can search the PDF and copy from it - on turned, straightened and cropped pages too, in every script Windows reads. Without an OCR language in Windows, or when a page can't be read, the PDF is saved without that text and Hallow Printer says so.
+- **Straighten for each page** in the page's editor, with a preview (off by default, like Crop to the page). It now works on pages scanned sideways, and Crop to the page finds the paper on a dark or grey lid. The scan itself stays as it came until you save.
+- Switches, tabs and option buttons work for screen readers and other accessibility tools.
+
 ## What's new in 1.5
 
 - **Pages printed** on each printer's Ink and paper card: a bar per day or per week over the last 30 days, 90 days or a year, from the printer's own page counter - IPP `printer-impressions-completed` (or `printer-media-sheets-completed`, and the `monochrome` / `full-color` split of `printer-impressions-completed-col`), SNMP `prtMarkerLifeCount`, or for HP printers that report neither their own usage page (`/DevMgmt/ProductUsageDyn.xml`, one read-only GET). Each look keeps the counter in `page-history.json` (this PC only; a reading when it changed or every 6 hours, at most 2000 / 400 days per printer). New cartridges (the ink level jumping up) and the cleanings Hallow Printer ran are marked on the same time line. A counter that goes down or jumps impossibly far starts again from there (it never counts as pages, and the chart marks it); pages between readings days apart (the PC was off) are spread evenly over those days and drawn lighter.
@@ -95,9 +102,9 @@ It's part of the Hallow family: a window with a tray icon, light and dark looks 
 - **Scan** - network scanners over **eSCL** ("AirScan" / Mopria scan - most all-in-ones since ~2014: HP, Brother, Canon, Epson ...):
   `ScannerCapabilities`, `POST ScanJobs`, `NextDocument`. USB scanners through **WIA**, Windows' own scanning. Resolution, colour or
   greyscale, then **Scan** - scan as many pages as you like, they show in the preview, and **Save** makes one PDF of all of them (or
-  one JPG / PNG per page) in `Pictures\Scans` (or a folder you pick). Optional **Straighten the page** (finds the tilt of the text
-  lines, -6..6 degrees, and turns the page back) and **Crop to the page** (cuts the white lid around what's on the page). Saving
-  never overwrites: a taken name gets " (2)".
+  one JPG / PNG per page) in `Pictures\Scans` (or a folder you pick). Optional **Searchable PDF** (Windows' OCR, on this PC),
+  **Straighten the page** (finds the tilt of the text lines, -6..6 degrees, and turns the page back) and **Crop to the page** (cuts
+  the lid around the paper, or around what's on the page). Saving never overwrites: a taken name gets " (2)".
 - **Tray** - always there while it runs: Open / Ink and paper / Print queue / Scan / Check now / Quit. It looks at the printers
   every 30 minutes (read only) and says each new thing once - ink low or empty, out of paper or a jam (and, if you switch it on,
   a printer going offline) - as one quiet notification, **never while a game runs** (it waits until the game ends). Closing the
@@ -138,6 +145,8 @@ never a printer's name, model or address, a document name or an account.
   port in the printer's properties (Ports tab) - it's kept for exactly that.
 - Scanning: the document feeder is one-sided (a two-sided feeder scans the fronts only). The feeder works over eSCL; WIA (USB)
   scans from the glass and depends on the scanner's own Windows driver.
+- Searchable PDFs are as good as Windows' OCR: it reads the languages installed in Windows (Settings > Time & language > Language &
+  region), and handwriting or faint print may be missed. The picture of the page is always complete.
 - Finding printers uses mDNS (Bonjour) and WS-Discovery. Printers that answer neither can be added by address in Settings > Network.
 - Printing: PDFs and pictures (JPG, PNG, BMP, GIF, TIFF). Password-protected PDFs aren't opened. Two-sided printing is by hand;
   a printer's own duplex unit isn't used. Ink history and "runs out around" are estimates from the levels the printer reports
@@ -167,7 +176,8 @@ HallowPrinter.exe --snap <folder>    PNGs of every screen in dark and light from
   `busy`, `gameRunning`, `trayMode`, `look`, `lastCrash`; 1.1 adds `startWithWindows`, `buySoon`, `wsdDevices`, `printHistory`,
   `pagesThisWeek` (counts only - never a document or cartridge name); 1.4 adds `suppliesSuspect`; 1.5 adds `pagesLast30`.
 - Start with Windows: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `HallowPrinter` = `"<exe>" --tray`.
-- Kept on this PC: `%APPDATA%\HallowPrinter\ink-history.json`, `print-history.json` and (1.5) `page-history.json`.
+- Kept on this PC: `%APPDATA%\HallowPrinter\ink-history.json`, `print-history.json` and (1.5) `page-history.json`; (1.6) `scan-pages\` holds
+  scanned pages only until they're saved or dropped.
 - Look: `%APPDATA%\Hallow\theme.json` (light / dark / system and the Hallow accent), or Settings > Window and look. The app's own
   accent is cyan.
 

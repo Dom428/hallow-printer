@@ -114,7 +114,7 @@ namespace HallowPrinter.Tests
             try
             {
                 Ok(Paths.TestMode && Paths.Dir == Dir && Paths.DefaultScans.StartsWith(Dir), "test mode is on (settings and scans are in the temp folder)");
-                Ok(typeof(Program).Assembly.GetName().Version.ToString() == "1.5.0.0" && FileVersion() == "1.5.0.0" && Program.Version == "1.5", "version 1.5 / FileVersion 1.5.0.0");
+                Ok(typeof(Program).Assembly.GetName().Version.ToString() == "1.6.0.0" && FileVersion() == "1.6.0.0" && Program.Version == "1.6", "version 1.6 / FileVersion 1.6.0.0");
                 Safety();
                 ArgParser();
                 HomeNetwork();
@@ -144,6 +144,7 @@ namespace HallowPrinter.Tests
                 Tests13();   // tests\PrinterTests13.cs (1.3: print quality report, cleaning history)
                 Tests14();   // tests\PrinterTests14.cs (1.4: how did the page come out, cartridges that print faint)
                 Tests15();   // tests\PrinterTests15.cs (1.5: pages printed chart, pages per cartridge)
+                Tests16();   // tests\PrinterTests16.cs (1.6: scan documents, searchable PDFs, tidying per page)
                 UiSmoke();
                 CloseQuits();   // tests\QuitTests.cs (1.3: closing the window no longer crashes) - last: quitting stops the app's pipe
             }
@@ -543,9 +544,9 @@ namespace HallowPrinter.Tests
             Ok(box.HasValue && box.Value.X > 30 && box.Value.Y > 30 && box.Value.Width < 800 && box.Value.Height < 1000 && box.Value.X < 850 / 8, "crop: the box goes around the content with a margin");
             var cropped = Imaging.Crop(page, box.Value);
             Ok(cropped.W == box.Value.Width && cropped.H == box.Value.Height && cropped.P[0] == page.P[box.Value.Y * page.W + box.Value.X], "crop: the right pixels are kept");
-            var j = Demo.PageJpeg(2); string note;
-            Ok(ReferenceEquals(Imaging.Tidy(j, 100, false, false, out note), j) && note == null, "tidy: both off = the page exactly as scanned");
-            var t = Imaging.Tidy(j, 100, true, true, out note); int w, h, comps; Jpeg.Info(t, out w, out h, out comps);
+            var j = Demo.PageJpeg(2); var tp = new ScanPage { Jpeg = j, Dpi = 100 }; ScanEdit.Auto(tp, false, false);   // 1.6: kept with the page, applied when it's saved
+            Ok(ReferenceEquals(ScanEdit.Final(tp), j) && ScanEdit.Words(tp) == null, "tidy: both off = the page exactly as scanned");
+            ScanEdit.Auto(tp, true, true); var note = ScanEdit.Words(tp); var t = ScanEdit.Final(tp); int w, h, comps; Jpeg.Info(t, out w, out h, out comps);
             Ok(note != null && note.Contains("straightened") && note.Contains("cropped") && w < 850 && h < 1100, "tidy: straightened and cropped (" + note + ")");
         }
         static void EsclRules()

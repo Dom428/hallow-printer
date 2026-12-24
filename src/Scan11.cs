@@ -1,7 +1,8 @@
 // Hallow Printer 1.1 - scanning, fuller: the document feeder (eSCL "Feeder": every page in the feeder in one go) next to the glass
 // ("Scan another page"), the pages put in order (earlier / later), turned a quarter at a time, and cropped with a box you drag
-// (corners to size it, the middle to move it; arrow keys move the focused corner or box, Shift for bigger steps). Turning and
-// cropping are kept with the page and applied only when it's saved - one PDF with every page, or a JPG / PNG per page.
+// (corners to size it, the middle to move it; arrow keys move the focused corner or box, Shift for bigger steps). Turning,
+// (1.6) straightening and cropping are kept with the page and applied only when it's saved (ScanRender16.cs) - one PDF with every
+// page, or a JPG / PNG per page.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,20 +16,15 @@ using System.Windows.Shapes;
 
 namespace HallowPrinter
 {
-    public static class ScanEdit
+    public static partial class ScanEdit
     {
         public const double MinCrop = 0.05;   // the box can't be smaller than 5% of the page either way
 
-        // the page as it's saved: turned, then cropped (the scan itself when neither was asked for)
+        // the page as it's saved: turned, straightened, cropped (the scan itself when none was asked for)
         public static byte[] Final(ScanPage p)
         {
             if (p == null) return null;
-            var turn = Norm(p.Turn);
-            if (turn == 0 && !p.Crop.HasValue) return p.Jpeg;
-            var px = Imaging.Decode(p.Jpeg);
-            px = Turn(px, turn);
-            if (p.Crop.HasValue) px = Imaging.Crop(px, ToPixels(p.Crop.Value, px.W, px.H));
-            return Imaging.EncodeJpeg(px, p.Dpi, 92);
+            return Edited(p) ? Imaging.EncodeJpeg(Picture(p), 92) : p.Jpeg;
         }
         public static int Norm(int deg) { var d = deg % 360; if (d < 0) d += 360; return d / 90 * 90; }
         // a quarter turn at a time, clockwise (no smoothing needed: every pixel moves whole)
@@ -77,13 +73,6 @@ namespace HallowPrinter
             int j = Math.Max(0, Math.Min(l.Count - 1, i + delta)); if (j == i) return i;
             var x = l[i]; l.RemoveAt(i); l.Insert(j, x); return j;
         }
-        // the preview picture: turned like the page (the crop shows as the box in the editor, and as a frame on the small card)
-        public static BitmapSource TurnedThumb(ScanPage p, int max)
-        {
-            var t = Imaging.Thumb(p.Jpeg, max);
-            var d = Norm(p.Turn); if (d == 0) return t;
-            var tb = new TransformedBitmap(t, new RotateTransform(d)); tb.Freeze(); return tb;
-        }
     }
 
     public partial class Controller
@@ -91,41 +80,45 @@ namespace HallowPrinter
         public int EditPage = -1;   // the page open in the crop editor, -1 = none
         public void MovePage(int i, int delta)
         {
-            if (Scan.Scanning) return;
+            if (ScanBusy) return;
             var j = ScanEdit.Move(Scan.Pages, i, delta);
             if (EditPage == i) EditPage = j;
-            Scan.Message = j != i ? "Page " + (i + 1) + " is now page " + (j + 1) + "." : null; Fire();
+            Scan.Message = j != i ? "Page " + (i + 1) + " is now page " + (j + 1) + "." : null; KeepPages(); Fire();
         }
         public void TurnPage(int i, int quarter)
         {
-            if (i < 0 || i >= Scan.Pages.Count) return;
+            if (ScanBusy || i < 0 || i >= Scan.Pages.Count) return;
             var p = Scan.Pages[i];
             var by = ScanEdit.Norm(quarter * 90);
             p.Turn = ScanEdit.Norm(p.Turn + by);
             if (p.Crop.HasValue) p.Crop = ScanEdit.Clamp(ScanEdit.TurnBox(p.Crop.Value, by));
-            try { p.Thumb = ScanEdit.TurnedThumb(p, 420); } catch { }
-            Fire();
+            Redraw(p); KeepPages(); Fire();
         }
         public void SetCrop(int i, Rect? box)
         {
-            if (i < 0 || i >= Scan.Pages.Count) return;
+            if (Scan.Saving || i < 0 || i >= Scan.Pages.Count) return;
             Scan.Pages[i].Crop = box.HasValue && !ScanEdit.Whole(box.Value) ? ScanEdit.Clamp(box.Value) : (Rect?)null;
         }
         // "Crop to the page" in the editor: the box around what's on the page (the same rule as the automatic crop)
         public void AutoCrop(int i)
         {
-            if (i < 0 || i >= Scan.Pages.Count) return;
-            var p = Scan.Pages[i];
+            if (ScanBusy || i < 0 || i >= Scan.Pages.Count) return;
+            var p = Scan.Pages[i]; var had = p.Crop;
             try
             {
-                var px = ScanEdit.Turn(Imaging.Decode(p.Jpeg), p.Turn); var b = Imaging.ContentBox(px);
-                if (b.HasValue) { SetCrop(i, new Rect(b.Value.X / (double)px.W, b.Value.Y / (double)px.H, b.Value.Width / (double)px.W, b.Value.Height / (double)px.H)); Scan.Message = null; }
-                else Scan.Message = "Nothing to cut off - the page already fills the scan (or it's blank).";
+                ScanEdit.Auto(p, false, true); Scan.Message = null;
+                if (!p.Crop.HasValue) { p.Crop = had; Scan.Message = "Nothing to cut off - the page already fills the scan (or it's blank)."; }
             }
-            catch { Scan.Message = "The page couldn't be read."; }
-            Fire();
+            catch { p.Crop = had; Scan.Message = "The page couldn't be read."; }
+            KeepPages(); Fire();
         }
-        public void OpenEditor(int i) { EditPage = i >= 0 && i < Scan.Pages.Count ? i : -1; Fire(); }
+        // a page left (or another one opened): its small picture shows the crop too
+        public void OpenEditor(int i)
+        {
+            if (Scan.Saving) return;
+            if (EditPage >= 0 && EditPage < Scan.Pages.Count) { Redraw(Scan.Pages[EditPage]); KeepPages(); }
+            Scan.Message = null; EditPage = i >= 0 && i < Scan.Pages.Count ? i : -1; Fire();
+        }
         public bool FeederChosen { get { var c = Scan.Current; return c != null && !c.Wia && c.Caps != null && c.Caps.Feeder && S.ScanSource == "feeder"; } }
     }
 

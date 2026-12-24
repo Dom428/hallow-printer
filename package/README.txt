@@ -1,4 +1,13 @@
-HALLOW PRINTER 1.5 - your printers, ink, print queue and scanning - no vendor app, no account
+HALLOW PRINTER 1.6 - your printers, ink, print queue and scanning - no vendor app, no account
+
+WHAT'S NEW IN 1.6
+- SCAN DOCUMENTS: scan page after page, put them in order, and SCAN AGAIN just the page that went wrong. PUT IT BACK brings
+  back a page you removed. Pages that aren't saved yet survive a failed scan, a crash or a restart, and Hallow Printer asks
+  before it quits without saving them.
+- SEARCHABLE PDF: switch it on under Save as PDF, and you can search the PDF and copy text from it. Windows reads the text on
+  this PC; nothing is sent anywhere. If Windows can't read a page, it's saved without text and Hallow Printer says so.
+- STRAIGHTEN one page at a time, with a preview. Crop to the page now finds the paper on a dark or grey lid too.
+- Switches, tabs and option buttons work for screen readers and other accessibility tools.
 
 WHAT'S NEW IN 1.5
 - PAGES PRINTED: a chart on each printer's Ink and paper card - pages per day or per week over the last 30 days, 90 days
@@ -56,8 +65,8 @@ WHAT IT DOES
   (a new Standard TCP/IP port; the old one stays). Also: turn off "Use printer offline", restart the Print Spooler, clear stuck
   jobs. Windows asks for admin once when a change needs it.
 - PRINT QUEUE: pause, resume and cancel jobs; pause a printer; cancel all.
-- SCAN: network scanners (eSCL / AirScan) or USB (Windows' own scanning). Several pages become one PDF. Optional straighten and
-  crop. Saved in Pictures\Scans (or a folder you pick); never overwrites.
+- SCAN: network scanners (eSCL / AirScan) or USB (Windows' own scanning). Several pages become one PDF. Optional searchable text,
+  straighten and crop. Saved in Pictures\Scans (or a folder you pick); never overwrites.
 - TRAY: one quiet notice for low ink or no paper - never during a game.
 
 PRIVACY

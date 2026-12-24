@@ -134,7 +134,13 @@ namespace HallowPrinter
         // one scan: start the job, fetch every page it has (flatbed: one). Pages are JPEG bytes; error = why not (null = fine).
         public static List<byte[]> Scan(INet net, string baseUrl, ScanRequest req, Func<bool> cancelled, out string error)
         {
-            error = null; var pages = new List<byte[]>();
+            var pages = new List<byte[]>(); Scan(net, baseUrl, req, cancelled, pages.Add, out error); return pages;
+        }
+        // 1.6: each page is handed over as it comes (a full feeder at 600 dpi isn't held in memory); returns how many came. An error after
+        // the first page is said too - it means pages are missing.
+        public static int Scan(INet net, string baseUrl, ScanRequest req, Func<bool> cancelled, Action<byte[]> got, out string error)
+        {
+            error = null; int pages = 0;
             var body = Encoding.UTF8.GetBytes(ScanSettingsXml(req));
             var start = net.Send("POST", baseUrl.TrimEnd('/') + "/ScanJobs", "text/xml", body, 20000);
             if (start.Error != null) { error = start.Error; return pages; }
@@ -154,12 +160,12 @@ namespace HallowPrinter
                     System.Threading.Thread.Sleep(Paths.TestMode ? 5 : 1000);
                 }
                 if (doc.Status == 404 || doc.Status == 410) break;   // no more pages
-                if (doc.Error != null || doc.Status != 200) { if (pages.Count == 0) error = doc.Error ?? "The scanner stopped (it answered " + doc.Status + ")."; break; }
-                if (!Jpeg.IsJpeg(doc.Body)) { if (pages.Count == 0) error = "The scanner sent something that isn't a JPEG."; break; }
-                pages.Add(doc.Body);
+                if (doc.Error != null || doc.Status != 200) { error = doc.Error ?? "The scanner stopped (it answered " + doc.Status + ")."; break; }
+                if (!Jpeg.IsJpeg(doc.Body)) { error = "The scanner sent something that isn't a JPEG."; break; }
+                pages++; got(doc.Body);
                 if (req.Source != "Feeder") break;   // the glass has one page; asking again would only get a 404
             }
-            if (pages.Count == 0 && error == null) error = req.Source == "Feeder" ? FeederEmpty : "The scanner didn't send a page.";
+            if (pages == 0 && error == null) error = req.Source == "Feeder" ? FeederEmpty : "The scanner didn't send a page.";
             return pages;
         }
     }
