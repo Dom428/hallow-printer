@@ -7,6 +7,10 @@ from your own PC over your own home network.
 It's part of the Hallow family: a window with a tray icon, light and dark looks with the Hallow accent, the family pipe,
 `status.json` (counts and states only), crash reports that stay on this PC, and its own updates from GitHub that ask first.
 
+## What's new in 1.7
+
+- **A new look**: neutral black or clean white, rounder corners, the pages as icons in a slim bar on the left (hover for the name). Small numbers on the icons say what needs a look, as in the old tabs. Everything works as before; ink colours and what gets printed haven't changed.
+
 ## What's new in 1.6
 
 - **Scan documents**: scan page after page and put them in order. New for each page: **Scan again** (the old scan stays until the new one has arrived) and **Put it back** after removing or replacing one. Pages wait as files in Hallow Printer's own folder until you save: when a page, the feeder or saving fails, the others are kept; after a crash or a restart they're back; quitting with unsaved pages asks first. Saving, **Start over** or **Drop them and quit** deletes those files.

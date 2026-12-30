@@ -114,7 +114,7 @@ namespace HallowPrinter.Tests
             try
             {
                 Ok(Paths.TestMode && Paths.Dir == Dir && Paths.DefaultScans.StartsWith(Dir), "test mode is on (settings and scans are in the temp folder)");
-                Ok(typeof(Program).Assembly.GetName().Version.ToString() == "1.6.0.0" && FileVersion() == "1.6.0.0" && Program.Version == "1.6", "version 1.6 / FileVersion 1.6.0.0");
+                Ok(typeof(Program).Assembly.GetName().Version.ToString() == "1.7.0.0" && FileVersion() == "1.7.0.0" && Program.Version == "1.7", "version 1.7 / FileVersion 1.7.0.0");
                 Safety();
                 ArgParser();
                 HomeNetwork();

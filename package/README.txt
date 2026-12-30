@@ -1,4 +1,7 @@
-HALLOW PRINTER 1.6 - your printers, ink, print queue and scanning - no vendor app, no account
+HALLOW PRINTER 1.7 - your printers, ink, print queue and scanning - no vendor app, no account
+
+WHAT'S NEW IN 1.7
+- A NEW LOOK: neutral black or clean white, rounder corners, the pages as icons in a slim bar on the left (hover for the name).
 
 WHAT'S NEW IN 1.6
 - SCAN DOCUMENTS: scan page after page, put them in order, and SCAN AGAIN just the page that went wrong. PUT IT BACK brings

@@ -26,14 +26,14 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("Hallow Printer")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("Your printers, ink, print queue and scanning - no vendor app, no account")]
-[assembly: AssemblyVersion("1.6.0.0")]
-[assembly: AssemblyFileVersion("1.6.0.0")]
+[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyFileVersion("1.7.0.0")]
 
 namespace HallowPrinter
 {
     public static class Program
     {
-        public const string Version = "1.6";
+        public const string Version = "1.7";
         static readonly string[] Known = { "--cmd", "--snap", "--tray", "--admin" };
         [STAThread]
         public static int Main(string[] args)

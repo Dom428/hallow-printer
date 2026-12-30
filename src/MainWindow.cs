@@ -18,7 +18,7 @@ namespace HallowPrinter
     {
         readonly Controller C; public bool ClosingForQuit;
         public string Page = "printers";
-        ScrollViewer scroll; double keepScroll;
+        Rail rail; ScrollViewer scroll; double keepScroll;
         readonly DispatcherTimer soon;
 
         public MainWindow(Controller c)
@@ -51,8 +51,9 @@ namespace HallowPrinter
         public void Rebuild()
         {
             Ui.Prepare(this);
+            var barFocus = rail == null ? null : RailButtons().Where(b => b.IsKeyboardFocused).Select(b => (string)b.Content).FirstOrDefault();
             var root = new DockPanel { LastChildFill = true };
-            var top = Nav(); DockPanel.SetDock(top, Dock.Top); root.Children.Add(top);
+            rail = Nav(); DockPanel.SetDock(rail, Dock.Left); root.Children.Add(rail);
             var bar = StatusBar(); DockPanel.SetDock(bar, Dock.Bottom); root.Children.Add(bar);
             if (!string.IsNullOrEmpty(C.Message)) { var m = MessageBar(C.Message, () => C.Say(null)); DockPanel.SetDock(m, Dock.Top); root.Children.Add(m); }
             UIElement body;
@@ -70,6 +71,7 @@ namespace HallowPrinter
             Content = root;
             if (scroll != null && keepScroll > 0) { var k = keepScroll; scroll.Loaded += (s, e) => scroll.ScrollToVerticalOffset(k); scroll.ScrollToVerticalOffset(k); }
             keepScroll = 0;
+            if (barFocus != null) { var open = RailButtons().FirstOrDefault(b => (string)b.Content == barFocus); if (open != null) Dispatcher.BeginInvoke(new Action(() => { if (open.IsVisible) open.Focus(); }), DispatcherPriority.Loaded); }   // 1.7: the keyboard stays in the bar
         }
 
         // ================================================================ parts
@@ -88,7 +90,7 @@ namespace HallowPrinter
             var x = Ui.IconBtn("x", "Dismiss", close); DockPanel.SetDock(x, Dock.Right); g.Children.Add(x);
             var ic = Ic("circle-info", 15, Accent.Brush); ic.Margin = new Thickness(0, 0, 10, 0); DockPanel.SetDock(ic, Dock.Left); g.Children.Add(ic);
             var tb = Wrap(text, "Text"); tb.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(tb);
-            return new Border { Child = g, Background = Ui.Res("Panel"), Padding = new Thickness(24, 8, 16, 8) };
+            return new Border { Child = g, Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(14), Padding = new Thickness(16, 8, 8, 8), Margin = new Thickness(24, 14, 24, 0) };
         }
         UIElement Header(string title, string sub, params UIElement[] right)
         {
@@ -105,21 +107,21 @@ namespace HallowPrinter
         static Border Chip(string text, string fg, string bgHex, byte alpha)
         {
             var c = Pal.C(bgHex);
-            return new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2, 8, 3), Background = new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B)), VerticalAlignment = VerticalAlignment.Center,
+            return new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 2, 8, 3), Background = new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B)), VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Pal.B(fg) } };
         }
         static Border GoodChip(string t) { return Chip(t, Look.IsLight ? "#1B7A44" : "#6ED28C", "#6ED28C", 0x26); }
         static Border BadChip(string t) { return Chip(t, "#E05A64", "#E05A64", 0x30); }
         static Border WarnChip(string t) { return Chip(t, "#FFB060", "#E0A030", 0x26); }
-        static Border QuietChip(string t) { return Chip(t, "#8F88A0", "#8F88A0", 0x22); }
-        static Border AccentChip(string t) { var c = Accent.Color; return new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2, 8, 3), Background = new SolidColorBrush(Color.FromArgb(0x2E, c.R, c.G, c.B)), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = t, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Accent.Brush } }; }
-        static Border Card(UIElement child) { return new Border { Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(20, 14, 20, 16), Margin = new Thickness(0, 0, 0, 14), Child = child }; }
+        static Border QuietChip(string t) { return Chip(t, "#8F959F", "#8F959F", 0x22); }
+        static Border AccentChip(string t) { var c = Accent.Color; return new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 2, 8, 3), Background = new SolidColorBrush(Color.FromArgb(0x2E, c.R, c.G, c.B)), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = t, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Accent.Brush } }; }
+        static Border Card(UIElement child) { return new Border { Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(20, 14, 20, 16), Margin = new Thickness(0, 0, 0, 14), Child = child }; }
         Border Notice(string icon, Brush iconBrush, UIElement content)
         {
             var dp = new DockPanel();
             var ic = Ic(icon, 15, iconBrush); ic.VerticalAlignment = VerticalAlignment.Top; ic.Margin = new Thickness(0, 2, 12, 0); DockPanel.SetDock(ic, Dock.Left); dp.Children.Add(ic);
             dp.Children.Add(content);
-            return new Border { Child = dp, Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 12, 16, 14), Margin = new Thickness(0, 0, 0, 14) };
+            return new Border { Child = dp, Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(16, 12, 16, 14), Margin = new Thickness(0, 0, 0, 14) };
         }
         static UIElement WithButton(UIElement text, UIElement button)
         {
@@ -148,43 +150,31 @@ namespace HallowPrinter
         static WrapPanel Actions(double indent) { return new WrapPanel { Margin = new Thickness(indent, 8, 0, 0) }; }
 
         // ================================================================ navigation
-        UIElement Nav()
+        // 1.7 (Graphite): the pages are icons in a bar on the left (Rail.cs), Settings at its bottom; small counts for what needs a look
+        Rail Nav()
         {
-            var g = new Grid { Height = 52 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(20, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-            brand.Children.Add(new Image { Source = Program.AppIcon(), Width = 22, Height = 22, Margin = new Thickness(0, 0, 9, 0) });
-            brand.Children.Add(T("Hallow Printer", 14, "Text", FontWeights.SemiBold));
-            g.Children.Add(brand);
-            var tabs = new StackPanel { Orientation = Orientation.Horizontal, ClipToBounds = true };
+            var r = new Rail(Program.AppIcon(), "Hallow Printer " + Program.Version);
             var att = C.AlertsNow.Count(a => a.Kind == "offline" || a.Kind == "dup");
-            tabs.Children.Add(NavItem("printers", "Printers", att > 0 ? att.ToString() : null));
+            r.Pages.Children.Add(NavItem("printers", "Printers", "print", RailButton.Count(att), att > 0 ? Fmt.Count(att, "printer") + " to look at" : null));
             var ink = C.AlertsNow.Count(a => a.Kind == "ink" || a.Kind == "paper");
-            tabs.Children.Add(NavItem("ink", "Ink and paper", ink > 0 ? ink.ToString() : null));
-            tabs.Children.Add(NavItem("queue", "Queue", C.R.Jobs.Count > 0 ? C.R.Jobs.Count.ToString() : null));
-            tabs.Children.Add(NavItem("scan", "Scan", C.Scan.Pages.Count > 0 ? C.Scan.Pages.Count.ToString() : null));
-            tabs.Children.Add(NavItem("print", "Print", C.Print.Backs != null ? "backs" : null));
-            if (C.Fix != null) tabs.Children.Add(NavItem("fix", "Fix", null));
-            Grid.SetColumn(tabs, 1); g.Children.Add(tabs);
-            var gear = new SwitchToggle { Content = "Settings", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "Settings", IsChecked = Page == "settings", Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-            gear.Click += (s, e) => Go("settings"); AName(gear, "Settings");
-            Grid.SetColumn(gear, 2); g.Children.Add(gear);
-            return new Border { Background = Ui.Res("Bg"), Child = g };
+            r.Pages.Children.Add(NavItem("ink", "Ink and paper", "droplet", RailButton.Count(ink), ink > 0 ? Fmt.Count(ink, "notice") : null));
+            r.Pages.Children.Add(NavItem("queue", "Queue", "list", RailButton.Count(C.R.Jobs.Count), C.R.Jobs.Count > 0 ? Fmt.Count(C.R.Jobs.Count, "job") + " waiting" : null));
+            r.Pages.Children.Add(NavItem("scan", "Scan", "expand", RailButton.Count(C.Scan.Pages.Count), C.Scan.Pages.Count > 0 ? Fmt.Count(C.Scan.Pages.Count, "page") + " not saved yet" : null));
+            r.Pages.Children.Add(NavItem("print", "Print", "file-lines", C.Print.Backs != null ? "!" : "", C.Print.Backs != null ? "the backs are waiting" : null));
+            if (C.Fix != null) r.Pages.Children.Add(NavItem("fix", "Fix", "wrench", "", null));
+            r.End.Children.Add(NavItem("settings", "Settings", "gear", "", null));
+            return r;
         }
-        UIElement NavItem(string page, string label, string count)
+        RailButton NavItem(string page, string label, string icon, string badge, string about)
         {
-            bool on = Page == page;
-            var tb = new TextBlock(); tb.Inlines.Add(new System.Windows.Documents.Run(label));
-            if (count != null) tb.Inlines.Add(new System.Windows.Documents.Run("  " + count) { FontWeight = FontWeights.Normal, Foreground = Ui.Res("Muted") });
-            var b = new SwitchToggle { Content = tb, Style = Ui.St("Tab"), IsChecked = on };
-            b.Click += (s, e) => Go(page); AName(b, label);
+            var b = new RailButton(label, icon, about == null ? label : label + "  ·  " + about) { IsChecked = Page == page, Badge = badge };
+            b.Click += (s, e) => { b.IsChecked = true; Go(page); };
             return b;
         }
+        public IEnumerable<RailButton> RailButtons() { return rail.Pages.Children.OfType<RailButton>().Concat(rail.End.Children.OfType<RailButton>()); }
         UIElement StatusBar()
         {
-            var dp = new DockPanel { Margin = new Thickness(20, 0, 20, 0) };
+            var dp = new DockPanel { Margin = new Thickness(24, 0, 24, 0) };
             var v = Muted("v" + Program.Version); v.FontSize = 11; DockPanel.SetDock(v, Dock.Right); dp.Children.Add(v);
             var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             if (C.GameNow)
@@ -203,7 +193,7 @@ namespace HallowPrinter
             bits.Add(C.R.Network.Count == 1 ? "1 device on the network" : C.R.Network.Count + " devices on the network");
             var r = Muted(string.Join("  ·  ", bits)); r.FontSize = 11; left.Children.Add(r);
             dp.Children.Add(left);
-            return new Border { Background = Ui.Res("Panel"), Height = 28, Child = dp };
+            return new Border { Height = 32, Child = dp };
         }
         Button CheckButton() { var b = Ui.Ghost(C.Checking ? "Checking..." : "Check now", "Look at the printers again (F5) - read only", () => C.Refresh(true)); b.IsEnabled = !C.Checking && !C.Busy; return b; }
 
@@ -264,7 +254,7 @@ namespace HallowPrinter
             {
                 var nl = new StackPanel(); nl.Children.Add(Ui.Label("On the network, not in Windows"));
                 foreach (var f in r.NotInWindows) nl.Children.Add(Row(Ic("wifi", 14, Ui.Res("Muted")), f.Model ?? f.Name, f.Address + (f.Scans ? "  ·  can scan" : "") + (f.Via.Count > 0 ? "  ·  found by " + string.Join(" and ", f.Via.Select(v => v == "address" ? "its address (Settings)" : v)) : ""), null));
-                var add = WrapMuted("To print to one of these, add it with Windows Settings > Printers & scanners > Add device - Windows sets it up with its own driver, no vendor software needed. Scanning works from the Scan tab either way.");
+                var add = WrapMuted("To print to one of these, add it with Windows Settings > Printers & scanners > Add device - Windows sets it up with its own driver, no vendor software needed. Scanning works from the Scan page either way.");
                 add.Margin = new Thickness(0, 6, 0, 6); nl.Children.Add(add);
                 var ws = Quiet("Open Windows' printer settings", null, () => C.OpenUrl("ms-settings:printers")); ws.HorizontalAlignment = HorizontalAlignment.Left; nl.Children.Add(ws);
                 sp.Children.Add(Card(nl));
@@ -327,7 +317,7 @@ namespace HallowPrinter
                 head.Children.Add(T(title, 15, "Text", FontWeights.SemiBold));
                 st.Children.Add(head);
                 string sub;
-                if (rep == null) sub = p.Port == PortKind.Usb ? "USB printers don't share their ink levels with Windows - its own screen or lights show them." : "Hallow Printer didn't find it on the network, so it couldn't ask. Is it on? Printers tab > Fix offline helps.";
+                if (rep == null) sub = p.Port == PortKind.Usb ? "USB printers don't share their ink levels with Windows - its own screen or lights show them." : "Hallow Printer didn't find it on the network, so it couldn't ask. Is it on? Printers page > Fix offline helps.";
                 else if (!rep.Ok) sub = rep.Error + " Some printers only answer with IPP or SNMP switched on in their own page (Network > Protocols).";
                 else sub = "Windows calls it \"" + p.Name + "\"  ·  from " + rep.Source + (rep.When != default(DateTime) ? " at " + Fmt.Time(rep.When) : "");
                 var sb = WrapMuted(sub); sb.Margin = new Thickness(26, 0, 0, 8); st.Children.Add(sb);
@@ -405,7 +395,7 @@ namespace HallowPrinter
             // the colour dots
             var dots = new Grid { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
             var cols = s.Colors.Count > 0 ? s.Colors : new List<string> { "#808080" };
-            if (cols.Count == 1) dots.Children.Add(new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = DotBrush(cols[0]), BorderBrush = Ui.Res("Line"), BorderThickness = new Thickness(1) });
+            if (cols.Count == 1) dots.Children.Add(new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = DotBrush(cols[0]), BorderBrush = Pal.B("#454C56"), BorderThickness = new Thickness(1) });
             else for (int i = 0; i < Math.Min(3, cols.Count); i++) dots.Children.Add(new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(4.5), Background = DotBrush(cols[i]), HorizontalAlignment = i == 1 ? HorizontalAlignment.Right : HorizontalAlignment.Left, VerticalAlignment = i == 2 ? VerticalAlignment.Bottom : VerticalAlignment.Top, Margin = i == 2 ? new Thickness(3.5, 0, 0, 0) : new Thickness(0) });
             g.Children.Add(dots);
             var name = T(s.Name, 12.5, "Text", FontWeights.Normal); name.Margin = new Thickness(0, 0, 12, 0); Grid.SetColumn(name, 1); g.Children.Add(name);

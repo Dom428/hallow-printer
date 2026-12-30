@@ -144,7 +144,7 @@ namespace HallowPrinter
             g.Children.Add(img);
             var thumbBtn = new Button { Content = g, Style = Ui.St("Ghost"), Padding = new Thickness(6), Cursor = Cursors.Hand, ToolTip = "Crop or straighten this page", IsEnabled = !sc.Saving };
             thumbBtn.Click += (s, e) => C.OpenEditor(idx); AName(thumbBtn, "Page " + (i + 1) + " - open to crop");
-            var bd = new Border { Child = thumbBtn, Background = Ui.Res("PanelHi"), CornerRadius = new CornerRadius(6) };
+            var bd = new Border { Child = thumbBtn, Background = Ui.Res("PanelHi"), CornerRadius = new CornerRadius(9) };
             card.Children.Add(bd);
             var cap = new DockPanel { Margin = new Thickness(2, 6, 0, 0) };
             var ct = new StackPanel(); ct.Children.Add(T("Page " + (i + 1), 12, "Text", FontWeights.SemiBold));
@@ -178,7 +178,7 @@ namespace HallowPrinter
             {
                 var cv = new CropView(big, pg.Crop, 520, 600) { Margin = new Thickness(0, 4, 0, 10) };
                 cv.Changed += b => C.SetCrop(idx, b);
-                st.Children.Add(new Border { Child = cv, Background = Ui.Res("PanelHi"), CornerRadius = new CornerRadius(6), Padding = new Thickness(14) });
+                st.Children.Add(new Border { Child = new Viewbox { Child = cv, StretchDirection = StretchDirection.DownOnly }, Background = Ui.Res("PanelHi"), CornerRadius = new CornerRadius(12), Padding = new Thickness(14) });   // 1.7: all of it (and every corner) shows in a narrow window too
             }
             // 1.6: straighten - the picture above shows it straight away
             var str = Ui.Switch("Straighten" + (pg.Skew != 0 ? " (" + Math.Abs(pg.Skew).ToString("0.#", CultureInfo.InvariantCulture) + "°)" : ""), pg.Skew != 0, on => C.SetStraighten(idx, on)); AName(str, "Straighten this page"); str.Margin = new Thickness(0, 10, 0, 0); st.Children.Add(str);

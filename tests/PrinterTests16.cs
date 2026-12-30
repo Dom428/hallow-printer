@@ -408,6 +408,20 @@ namespace HallowPrinter.Tests
                 w.ClosingForQuit = true; w.Close();
             }
             Look.IsLight = false; Program.LoadTheme(Application.Current); Ask.Answer = null;
+            // 1.7: every page has an icon in the bar on the left (Fix too), and they all show at the smallest window; the counts
+            {
+                OddNet net; var c = Scans16("ui-rail", out net); var w = new MainWindow(c); c.Win = w; c.StartFix(Demo.Brother); w.Go("scan"); c.StartScan(); c.StartScan(); w.Go("scan");
+                var bar = w.RailButtons().ToList(); double last = 0, room = 0;
+                Ok(bar.Select(b => (string)b.Content).SequenceEqual(new[] { "Printers", "Ink and paper", "Queue", "Scan", "Print", "Fix", "Settings" }) && bar.All(b => b.Icon != null && (b.ToolTip as string ?? "").StartsWith((string)b.Content) && System.Windows.Automation.AutomationProperties.GetName(b) == (string)b.Content), "1.7 rail: an icon, a tooltip and a name for every page");
+                Ok(bar.Single(b => b.IsChecked == true).Content.Equals("Scan") && bar[3].Badge == "2" && bar[6].Badge == "", "1.7 rail: the open page is selected; Scan shows the 2 unsaved pages");
+                Snap.Save(w, Path.Combine(Dir, "rail17.png"), w.MinWidth, w.MinHeight - 40, v =>
+                {
+                    var rail = (Rail)((DockPanel)((Border)v).Child).Children[0]; rail.Fit(); rail.UpdateLayout();
+                    var p = rail.Pages.Children.OfType<RailButton>().Last(); last = p.TranslatePoint(new Point(0, p.ActualHeight), rail).Y; room = rail.End.TranslatePoint(new Point(0, 0), rail).Y;
+                });
+                Ok(last > 200 && last <= room, "1.7 rail: all pages fit at the smallest window (" + Math.Round(last) + " of " + Math.Round(room) + ")");
+                w.ClosingForQuit = true; w.Close();
+            }
             foreach (var l in new[] { "Scan again", "Put it back", "Go back", "Drop them and quit", "Saving..." }) if (!Icons.Has(Icons.ForLabel(l))) Ok(false, "icon for \"" + l + "\"");
         }
         static void Press16(SwitchBox b) { ((System.Windows.Automation.Provider.IToggleProvider)System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(b)).Toggle(); }

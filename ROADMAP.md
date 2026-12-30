@@ -93,3 +93,6 @@
 - Switches, tabs and option buttons work for screen readers and other accessibility tools
 - Not verified yet: all of this with a real scanner (the lid's real grey, a real feeder jam, 600 dpi pages from the DeskJet), OCR in
   other languages than English, and searching / copying by hand in Adobe Reader and browsers
+
+## 1.7 - done
+- A new look (Graphite): neutral black or clean white, rounder corners, the pages as icons in a slim bar on the left (`Rail.cs`)
